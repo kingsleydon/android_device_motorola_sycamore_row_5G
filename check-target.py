@@ -6,6 +6,7 @@ import re
 import shutil
 import stat
 import subprocess
+import xml.etree.ElementTree as ET
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -49,6 +50,31 @@ def check_avb(archive, key, avbtool):
     expected = {part for part in parts if not part.startswith('vbmeta')}
     require(verified == expected, f'Unexpected AVB SHA-256 coverage: {sorted(verified ^ expected)}')
     print(result.rstrip())
+
+
+def check_hardware(archive):
+    checksums = Path(__file__).with_name('calibration.sha256')
+    for line in checksums.read_text().splitlines():
+        digest, name = line.split(maxsplit=1)
+        data = archive.read(f'VENDOR/etc/{name}')
+        require(sha256(data).hexdigest() == digest, f'Stock configuration mismatch: {name}')
+
+    service = archive.read('VENDOR/bin/hw/android.hardware.audio.service.sycamore')
+    for library in ('vendor.mediatek.hardware.bluetooth.audio-impl',
+                    'android.hardware.bluetooth.audio-impl-mediatek-aidl'):
+        require(archive.getinfo(f'VENDOR/lib64/{library}.so').file_size > 0, library)
+        require(library.encode() + b'\0' in service, f'Audio service missing {library}')
+    require(archive.getinfo('VENDOR/lib64/android.hardware.bluetooth.audio-impl.so').file_size > 0,
+            'Missing Bluetooth software provider')
+    for prefix in ('android', 'vendor.mediatek'):
+        name = f'{prefix}.hardware.bluetooth.audio-V6-ndk.so'
+        require(archive.getinfo(f'VENDOR/lib64/{name}').file_size > 0, name)
+    for name, interface in [('bluetooth_audio', 'android.hardware.bluetooth.audio'),
+                            ('bluetooth_audio_mediatek', 'vendor.mediatek.hardware.bluetooth.audio')]:
+        manifest = ET.fromstring(archive.read(f'VENDOR/etc/vintf/manifest/{name}.xml'))
+        require(any(hal.findtext('name') == interface and
+                    hal.findtext('fqname') == 'IBluetoothAudioProviderFactory/default'
+                    for hal in manifest.findall('hal')), f'Missing {interface} factory')
 
 
 def check(archive):
@@ -101,6 +127,7 @@ def check(archive):
                        ('SYSTEM/build.prop', 'ro.control_privapp_permissions=enforce'),
                        ('SYSTEM_EXT/etc/build.prop', 'ro.adb.secure=1')]:
         require(prop in archive.read(path).decode().splitlines(), f'Missing {prop}')
+    check_hardware(archive)
     audio = archive.read('VENDOR/etc/init/android.hardware.audio.service.sycamore.rc').decode()
     require('on post-fs-data\n    mkdir /data/vendor/audiohal 0771 system audio\n' in audio,
             'Missing MediaTek audio parameter directory setup')

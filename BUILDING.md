@@ -30,7 +30,7 @@ out/host/linux-x86/bin/check_target_files_vintf -v -p out/host/linux-x86 "$targe
 
 The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the three projects it modifies.
 
-Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,508 vendor files, applies the three patches, selects the stock Wi-Fi configuration for this target and creates a local AVB key if needed. For a rebuild, resume at the envsetup step. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch)
+Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies the three patches, selects the stock Wi-Fi configuration for this target and creates a local AVB key if needed. For a rebuild, resume at the envsetup step. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch)
 
 The AVB check extracts 14 images into a temporary directory and verifies the signing key, chain locations and SHA-256 coverage. Allow 12 GiB of temporary disk space. Confirm that checkvintf reports COMPATIBLE. Its ZIP reader scans a subset of the archive and may log missing boot image properties.
 
@@ -54,7 +54,7 @@ install -Dm644 "$kernel_out/arch/arm64/boot/Image.lz4" "$inputs/staged/Image.lz4
 
 ## Hardware configuration
 
-The device tree configures the panel, ambient light sensor, charger, USB-C controller and cellular interfaces. The userdebug build enables system and vendor verity. Both CPU policies use the vendor sugov_ext governor with 0 µs up and 22,000 µs down rate limits. The Wi-Fi receive reorder timeout is 50 ms. Stock frequency limits and thermal controls apply.
+The device tree selects panel-specific MediaTek PQ calibration at runtime. The package check verifies the [24 stock calibration files](calibration.sha256) for display, audio, camera, power, thermal control and GNSS. Bluetooth audio uses the MediaTek AIDL adapter. The userdebug build enables system and vendor verity. Both CPU policies use the vendor sugov_ext governor with 0 µs up and 22,000 µs down rate limits. The Wi-Fi receive reorder timeout is 50 ms. Stock frequency limits and thermal controls apply.
 
 ## Optional device probe
 

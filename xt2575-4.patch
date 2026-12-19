@@ -105,6 +105,35 @@ diff --git a/audio/service/android.hardware.audio.service.sycamore.rc b/audio/se
 +
  service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service.sycamore
      class hal
+diff --git a/audio/service/service.cpp b/audio/service/service.cpp
+index 1b12ba3..e69a0d1 100644
+--- a/audio/service/service.cpp
++++ b/audio/service/service.cpp
+@@ -143,3 +143,7 @@ int main(int /* argc */, char* /* argv */[]) {
+         {
+-            "android.hardware.bluetooth.audio-impl-mediatek",
++            "vendor.mediatek.hardware.bluetooth.audio-impl",
++            "createIBluetoothAudioProviderFactory",
++        },
++        {
++            "android.hardware.bluetooth.audio-impl-mediatek-aidl",
+             "createIBluetoothAudioProviderFactory",
+diff --git a/configs/vintf/manifest.xml b/configs/vintf/manifest.xml
+index 06366e9..436ce0a 100644
+--- a/configs/vintf/manifest.xml
++++ b/configs/vintf/manifest.xml
+@@ -57,11 +57,2 @@
+     </hal>
+-    <hal format="aidl">
+-        <name>android.hardware.bluetooth.audio</name>
+-        <version>2</version>
+-        <interface>
+-            <name>IBluetoothAudioProviderFactory</name>
+-            <instance>default</instance>
+-        </interface>
+-        <fqname>IBluetoothAudioProviderFactory/default</fqname>
+-    </hal>
+     <hal format="hidl">
 diff --git a/configs/permissions/android.hardware.hardware_keystore.xml b/configs/permissions/android.hardware.hardware_keystore.xml
 new file mode 100644
 index 0000000..2ebf1fe
@@ -198,7 +227,7 @@ index 2ee6452..2146203 100644
 -    </hal>
      <hal format="hidl">
 diff --git a/device.mk b/device.mk
-index a665945..33bc9f1 100644
+index a665945..938e83b 100644
 --- a/device.mk
 +++ b/device.mk
 @@ -8,9 +8,2 @@ LOCAL_PATH := device/lenovo/sycamore_row_5G
@@ -261,6 +290,11 @@ index a665945..33bc9f1 100644
 -    libwifi-hal-wrapper \
 +    wpa_supplicant.conf \
      wlan_assistant
+@@ -289,3 +285,3 @@ PRODUCT_PACKAGES += \
+     android.hardware.soundtrigger@2.3-impl \
+-    android.hardware.bluetooth.audio@2.1-impl
++    android.hardware.bluetooth.audio-impl-mediatek-aidl
+
 @@ -306,14 +302,2 @@ $(call inherit-product, vendor/lenovo/sycamore_row_5G/sycamore_row_5G-vendor.mk)
 
 -# -- Bring-up debugging ---------------------------------------------------------
@@ -388,7 +422,7 @@ index 036a426..a5041a0 100644
 +# Product properties for sycamore_row_5G (XT2575-4).
 
 diff --git a/proprietary-files.txt b/proprietary-files.txt
-index c9d4126..de4ea5e 100644
+index c9d4126..02565e0 100644
 --- a/proprietary-files.txt
 +++ b/proprietary-files.txt
 @@ -1,7 +1,4 @@
@@ -558,11 +592,37 @@ index c9d4126..de4ea5e 100644
 -# Stock MediaTek Wi-Fi HAL, loaded through libwifi-hal-wrapper.
 -vendor/lib64/libwifi-hal.so:vendor/lib64/libwifi-hal-mtk.so;FIX_SONAME
 
-@@ -2632 +2533,4 @@ vendor/bin/hw/wpa_supplicant:vendor/bin/hw/wpa_supplicant_mtk
+@@ -2632 +2533,30 @@ vendor/bin/hw/wpa_supplicant:vendor/bin/hw/wpa_supplicant_mtk
  vendor/lib64/libkeystore-wifi-hidl.so
 +
 +# Legacy light HAL required by the stock factory binary
 +vendor/lib64/android.hardware.light@2.0.so
++
++# XT2575-4 panel, audio, camera, power and positioning data (696ccc_021)
++vendor/etc/AW_DSP.bin
++vendor/etc/AW_SINWAVE_DSP.bin
++vendor/etc/AW_VMAX_LEFT.bin
++vendor/etc/AW_VMAX_RIGHT.bin
++vendor/etc/audio_param/AudioParamOptions_mgvi.xml
++vendor/etc/audio_param/VOW_AudioParam.xml
++vendor/etc/audio_param/VOW_ParamUnitDesc.xml
++vendor/etc/cust_pq.xml
++vendor/etc/default_pd_calibration.bin
++vendor/etc/gbe.cfg
++vendor/etc/gnss/agps_profiles_conf2.xml
++vendor/etc/mpe.conf
++vendor/etc/panel_boe_sycamore_90hz_drv_pq.xml
++vendor/etc/panel_boeips_sycamore_90hz_drv_pq.xml
++vendor/etc/panel_tcl_sycamore_90hz_drv_pq.xml
++vendor/etc/panel_tianma_sycamore_90hz_drv_pq.xml
++vendor/etc/panel_tmips_sycamore_90hz_drv_pq.xml
++vendor/etc/thermal/thermal.conf
++vendor/etc/thermal/thermal_policy_00.conf
++vendor/etc/thermal/thermal_policy_02.conf
++vendor/etc/thermal/thermal_policy_08.conf
++vendor/etc/tp_mfnr/IQParam.bin
++vendor/etc/tp_sfnr/IQParam.bin
++vendor/etc/xgf.cfg
 diff --git a/rootdir/etc/fstab.mt6835 b/rootdir/etc/fstab.mt6835
 index cf217c0..d4bd648 100644
 --- a/rootdir/etc/fstab.mt6835

@@ -54,7 +54,7 @@ check_tree() {
     fi
 }
 check_tree "$work/dump/kernel" 04e869790dba38d660ad3073a5fb51469f36509b18673839db47cbb94ab5a74b
-check_tree "$work/$vendor" 2635e20f4c0b26044067ed5511e5299119450540890c5d1664fbb5d5157795d2
+check_tree "$work/$vendor" 411c40c5d52fe341b56e57fd9eb706ada3062d515477ddf95792bc1d9039e0e5
 if [[ ! -e "$key" && ! -L "$key" ]]; then
     (umask 077 && openssl genrsa -traditional -out "$work/avb.pem" 4096)
     mkdir -p "$(dirname "$key")"
