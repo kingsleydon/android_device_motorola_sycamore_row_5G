@@ -849,10 +849,10 @@ index 7742741..033a6f9 100644
 -
  # Stock Beanpod executable name differs from the platform default pattern.
 diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
-index b941082..f150381 100644
+index b941082..b154da9 100644
 --- a/sepolicy/vendor/genfs_contexts
 +++ b/sepolicy/vendor/genfs_contexts
-@@ -19,3 +19,9 @@ genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/mt6377-rtc/rtc/rt
+@@ -19,3 +19,12 @@ genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/mt6377-rtc/rtc/rt
  genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/mt6377-rtc/wakeup u:object_r:sysfs_wakeup:s0
 -genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/wakeup u:object_r:sysfs_wakeup:s0
  genfscon sysfs /devices/platform/soc/soc:lenovo_kb/wakeup u:object_r:sysfs_wakeup:s0
@@ -863,6 +863,9 @@ index b941082..f150381 100644
 +genfscon sysfs /devices/platform/soc/11b20000.i2c/i2c-3/3-006b/power_supply/charger/ u:object_r:sysfs_batteryinfo:s0
 +genfscon sysfs /devices/platform/soc/11db2000.i2c/i2c-7/7-0020/wakeup u:object_r:sysfs_wakeup:s0
 +genfscon sysfs /devices/platform/soc/11b20000.i2c/i2c-3/3-006b/wakeup u:object_r:sysfs_wakeup:s0
++
++# perf_helper exposes a dedicated control for memory reclaim during app transitions.
++genfscon proc /kswapd_affinity u:object_r:vendor_proc_kswapd_affinity:s0
 diff --git a/sepolicy/vendor/hal_wifi_supplicant_default.te b/sepolicy/vendor/hal_wifi_supplicant_default.te
 new file mode 100644
 index 0000000..a6e958a
@@ -871,6 +874,38 @@ index 0000000..a6e958a
 @@ -0,0 +1,2 @@
 +# The stock MTK supplicant sets its groups and drops from root to wifi at startup.
 +allow hal_wifi_supplicant_default self:capability { setgid setuid };
+diff --git a/sepolicy/vendor/mtk_hal_camera.te b/sepolicy/vendor/mtk_hal_camera.te
+new file mode 100644
+index 0000000..6ff9f26
+--- /dev/null
++++ b/sepolicy/vendor/mtk_hal_camera.te
+@@ -0,0 +1,6 @@
++# The camera HAL reads thermal limits while running 3A.
++allow mtk_hal_camera sysfs_therm:dir search;
++allow mtk_hal_camera sysfs_therm:file { getattr open read };
++
++vendor_internal_prop(vendor_sycamore_camera_calibration_prop)
++set_prop(mtk_hal_camera, vendor_sycamore_camera_calibration_prop)
+diff --git a/sepolicy/vendor/mtk_hal_power.te b/sepolicy/vendor/mtk_hal_power.te
+new file mode 100644
+index 0000000..5f1b7b2
+--- /dev/null
++++ b/sepolicy/vendor/mtk_hal_power.te
+@@ -0,0 +1,2 @@
++type vendor_proc_kswapd_affinity, fs_type, proc_type;
++allow mtk_hal_power vendor_proc_kswapd_affinity:file { open read write };
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+index 0b41e57..024cf0d 100644
+--- a/sepolicy/vendor/property_contexts
++++ b/sepolicy/vendor/property_contexts
+@@ -3 +3,7 @@ vendor.storage.dynamicdata.backup.sz    u:object_r:vendor_dynamicdata_prop:s0 ex
+ vendor.storage.dynamicdata.type         u:object_r:vendor_dynamicdata_prop:s0 exact string
++vendor.camera.sn.front    u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
++vendor.camera.sn.main     u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
++vendor.front.otp_check    u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
++vendor.rear.otp_check     u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
++vendor.camera.af.inf      u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
++vendor.camera.af.macro    u:object_r:vendor_sycamore_camera_calibration_prop:s0 exact string
 diff --git a/system.prop b/system.prop
 index 3cc7762..d5416a7 100644
 --- a/system.prop
