@@ -96,6 +96,15 @@ index 5633330..ddda5e5 100644
  # Wi-Fi (MediaTek connac wlan).
 +BOARD_WLAN_DEVICE := MediaTek
  WPA_SUPPLICANT_VERSION := VER_0_8_X
+diff --git a/audio/service/android.hardware.audio.service.sycamore.rc b/audio/service/android.hardware.audio.service.sycamore.rc
+--- a/audio/service/android.hardware.audio.service.sycamore.rc
++++ b/audio/service/android.hardware.audio.service.sycamore.rc
+@@ -1,2 +1,5 @@
++on post-fs-data
++    mkdir /data/vendor/audiohal 0771 system audio
++
+ service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service.sycamore
+     class hal
 diff --git a/configs/permissions/android.hardware.hardware_keystore.xml b/configs/permissions/android.hardware.hardware_keystore.xml
 new file mode 100644
 index 0000000..2ebf1fe

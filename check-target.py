@@ -101,6 +101,9 @@ def check(archive):
                        ('SYSTEM/build.prop', 'ro.control_privapp_permissions=enforce'),
                        ('SYSTEM_EXT/etc/build.prop', 'ro.adb.secure=1')]:
         require(prop in archive.read(path).decode().splitlines(), f'Missing {prop}')
+    audio = archive.read('VENDOR/etc/init/android.hardware.audio.service.sycamore.rc').decode()
+    require('on post-fs-data\n    mkdir /data/vendor/audiohal 0771 system audio\n' in audio,
+            'Missing MediaTek audio parameter directory setup')
     supplicant = archive.read('VENDOR/etc/wifi/wpa_supplicant.conf')
     require(sha256(supplicant).hexdigest() ==
             '51ccec28eda1bd90e810557d0ebbc72b89ef38631f690a7c9eb89bfccc3c42fc',
