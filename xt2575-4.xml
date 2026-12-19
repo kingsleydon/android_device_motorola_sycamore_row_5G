@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="moto-sources" fetch="https://github.com/" />
+  <project remote="moto-sources" path="device/lenovo/sycamore_row_5G"
+           name="9cb14c1ec0/android_device_lenovo_sycamore_row_5G-lineage"
+           revision="991de601bac6184d4b28fac8932502558a9b5bb4" upstream="refs/heads/main" />
+  <project remote="moto-sources" path="device/mediatek/sepolicy_vndr"
+           name="LineageOS/android_device_mediatek_sepolicy_vndr"
+           revision="7768689a093f4559d17a3152e84311f1716237f1" upstream="refs/heads/lineage-24.0" />
+  <project remote="moto-sources" path="hardware/mediatek"
+           name="LineageOS/android_hardware_mediatek"
+           revision="0a6191dc16cb1c7238de0c004c85fae339e2ad8f" upstream="refs/heads/lineage-24.0" />
+  <project remote="moto-sources" path="kernel/lenovo/mt6835"
+           name="9cb14c1ec0/android_kernel_lenovo_mt6835"
+           revision="343cdc9d9d2ec0af4af44615fa48ecb254d324dc" upstream="refs/heads/lineage-23.2" />
+  <project remote="moto-sources" path="vendor/mediatek/ims"
+           name="techyminati/android_vendor_mediatek_ims"
+           revision="e9cab87f806ab010346dd61cab3dc4fd6051aa59" upstream="refs/heads/android-16-qpr2" />
+</manifest>

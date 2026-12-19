@@ -1,0 +1,37 @@
+LineageOS for Motorola Moto Pad (XT2575-4)
+
+The original scripts, probe and configuration changes in this kit are
+provided under the Apache License, Version 2.0. The included patches
+retain upstream notices and modify the following works.
+
+Device port by 9cb14c1ec0 and contributors, Apache-2.0 for build files,
+configuration, SELinux policy and scripts unless individually specified.
+https://github.com/9cb14c1ec0/android_device_lenovo_sycamore_row_5G-lineage/tree/991de601bac6184d4b28fac8932502558a9b5bb4
+Changes include Motorola hardware identification, Android 17 integration,
+partition and AVB settings, vendor extraction, Wi-Fi, power and tablet resources.
+
+LineageOS Project and Android Open Source Project contributors
+https://github.com/LineageOS/android_vendor_lineage/tree/be774b63454706df377dffaeaa2f55a06a4ecb72
+https://github.com/LineageOS/android/tree/8f999e214b9134cad51f34ff78ac62cb9c1db8a1
+The manifest captures specific source revisions. The common product patch
+omits the network updater. Permission declarations retain AOSP notices.
+
+External dependencies, fetched or extracted separately
+
+Linux GKI kernel, GPL-2.0 with individual file exceptions as documented upstream
+https://github.com/9cb14c1ec0/android_kernel_lenovo_mt6835/tree/343cdc9d9d2ec0af4af44615fa48ecb254d324dc
+Build configuration: gki_defconfig and vendor/sycamore_row_5G.config,
+BRANCH=android13-5.15 and KMI_GENERATION=8. Binary distributors must
+address corresponding source obligations for their actual kernel builds.
+
+MediaTek IMS integration and prebuilt package
+https://github.com/techyminati/android_vendor_mediatek_ims/tree/e9cab87f806ab010346dd61cab3dc4fd6051aa59
+
+The device tree includes prebuilt Codec2 compatibility libraries. The
+builder provides Motorola firmware, DTB, DTBO and vendor modules from a
+local stock backup. Upstream repositories and extracted files remain
+subject to their own terms. The kit grants no additional rights to
+redistribute third-party binaries. No firmware binaries are included.
+
+This is an independent community project. Product names identify the
+target hardware and upstream software.

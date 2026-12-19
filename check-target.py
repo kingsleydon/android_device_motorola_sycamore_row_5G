@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Validate the device-specific invariants of an XT2575-4 target-files package."""
+import argparse
+import stat
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def check(archive):
+    files = archive.namelist()
+    require(len(files) == len(set(files)), 'Duplicate ZIP entries')
+    for suffix in ('/Contacts.apk', '/Dialer.apk',
+                   '/NotoColorEmoji.ttf', '/NotoColorEmojiFlags.ttf'):
+        require(any(path.endswith(suffix) for path in files), f'Missing {suffix}')
+    for target in ('framework-res', 'CompanionDeviceManager', 'TeleService', 'TelephonyProvider'):
+        overlay = f'PRODUCT/overlay/{target}__tablet__auto_generated_characteristics_rro.apk'
+        require(overlay in files, f'Missing tablet overlay for {target}')
+    # Launcher3QuickStep overrides QuickSearchBox and implements app search internally.
+    launcher = 'SYSTEM_EXT/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk'
+    with ZipFile(BytesIO(archive.read(launcher))) as apk:
+        search = b'Lcom/android/launcher3/allapps/search/AppsSearchContainerLayout;'
+        require(any(search in apk.read(name) for name in apk.namelist() if name.endswith('.dex')),
+                'Missing launcher app search')
+    for path in files:
+        if path.endswith('/adb_keys'):
+            mode = archive.getinfo(path).external_attr >> 16
+            require(stat.S_ISLNK(mode) and archive.read(path) == b'/product/etc/security/adb_keys',
+                    f'Embedded ADB authorization in {path}')
+        require(not path.endswith(('.pk8', '.p12', '.jks', '.key', '.pem')), f'Key file: {path}')
+        if not path.startswith(('PRODUCT/', 'SYSTEM/', 'SYSTEM_EXT/', 'VENDOR/', 'INIT_BOOT/')):
+            continue
+        if path.startswith('INIT_BOOT/RAMDISK/'):
+            require(not path.endswith(('.ko', '/init.real')), f'Unexpected ramdisk file {path}')
+        require(Path(path).name != 'su', f'Unexpected executable {path}')
+        for marker in ('gmssystem', 'phonesky.apk', 'gmscore', 'googleservicesframework.apk',
+                       'euiccgoogle.apk', '/app/xt2575', '/priv-app/xt2575',
+                       'googlepartnersetup.apk', 'sensor.proximity.xml', 'adb_keys.pub',
+                       '/updater.apk', 'init.lineage-updater.rc'):
+            require(marker not in path.lower(), f'Unexpected component {path}')
+    # Pin the font files and configuration to the LineageOS manifest snapshot.
+    fonts = sha256()
+    for path in sorted(files):
+        if path.endswith('/'):
+            continue
+        if path.startswith(('SYSTEM/fonts/', 'PRODUCT/fonts/')) or path == 'PRODUCT/etc/fonts_customization.xml':
+            fonts.update(path.encode())
+            fonts.update(sha256(archive.read(path)).digest())
+    require(fonts.hexdigest() == '136a487dc3344c737430bb29bf24503289ceec535b38ef819504eb85ffa72be0',
+            'Font inventory differs from the pinned LineageOS build')
+    for path, prop in [('VENDOR/build.prop', 'ro.product.vendor.model=XT2575-4'),
+                       ('VENDOR/build.prop', 'ro.sf.lcd_density=320'),
+                       ('PRODUCT/etc/build.prop', 'ro.build.characteristics=tablet'),
+                       ('SYSTEM/build.prop', 'ro.bootanim.set_orientation_logical_0=ORIENTATION_90'),
+                       ('SYSTEM/build.prop', 'ro.secure=1'),
+                       ('SYSTEM/build.prop', 'ro.debuggable=0'),
+                       ('SYSTEM/build.prop', 'ro.control_privapp_permissions=enforce'),
+                       ('SYSTEM_EXT/etc/build.prop', 'ro.adb.secure=1')]:
+        require(prop in archive.read(path).decode().splitlines(), f'Missing {prop}')
+    wifi = archive.read('VENDOR/firmware/wifi.cfg').decode().splitlines()
+    require([line.split() for line in wifi if line.strip().startswith('BaMissTimeoutMs')]
+            == [['BaMissTimeoutMs', '50']], 'Wi-Fi RX reorder timeout')
+    cpu = archive.read('VENDOR/etc/init/hw/init.cgroup.rc').decode().splitlines()
+    for cluster in (0, 6):
+        for direction, delay in [('up', 0), ('down', 22000)]:
+            knob = f'/sys/devices/system/cpu/cpufreq/policy{cluster}/sugov_ext/{direction}_rate_limit_us'
+            require([line.split() for line in cpu if knob in line] == [['write', knob, str(delay)]], knob)
+    policy = archive.read('VENDOR/etc/selinux/vendor_sepolicy.cil')
+    require(b'(allow hal_wifi_supplicant_default self (capability (setgid setuid)))' in policy,
+            'Missing Wi-Fi supplicant UID/GID transition permissions')
+    for node in (b'3-006b/power_supply/charger/', b'7-0020/tcpc/type_c_port0/wakeup'):
+        require(node in policy, f'Missing charger label {node}')
+    parts = archive.read('META/ab_partitions.txt').decode().splitlines()
+    expected = {
+        'boot', 'dtbo', 'init_boot', 'odm_dlkm', 'product', 'system', 'system_dlkm',
+        'system_ext', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'vendor', 'vendor_boot', 'vendor_dlkm',
+    }
+    require(sorted(parts) == sorted(expected), f'Unexpected A/B partitions: {parts}')
+    misc = archive.read('META/misc_info.txt').decode().splitlines()
+    for setting in ('avb_enable=true', 'ab_update=true', 'virtual_ab=true',
+                    'super_partition_size=11811160064', 'init_boot_size=8388608'):
+        require(setting in misc, f'Missing {setting}')
+    for part in parts:
+        image = archive.getinfo(f'IMAGES/{part}.img')
+        require(image.file_size > 0, f'Empty image: {part}')
+    for part, limit in [('init_boot', 8), ('dtbo', 8), ('boot', 64), ('vendor_boot', 64)]:
+        require(archive.getinfo(f'IMAGES/{part}.img').file_size <= limit * 1048576,
+                f'{part} exceeds slot A capacity')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('target_files', type=Path)
+    with ZipFile(parser.parse_args().target_files) as archive:
+        check(archive)
+        tags = [s for s in archive.read('SYSTEM/build.prop').decode().splitlines()
+                if s.startswith('ro.build.tags=')]
+    print('XT2575-4 base package checks passed', *tags)

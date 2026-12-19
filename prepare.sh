@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Run once from the root of a freshly synced LineageOS checkout.
+set -euo pipefail
+pad=$(cd "$(dirname "$0")" && pwd)
+stock=$(cd "${1:?Usage: prepare.sh STOCK_DIRECTORY}" && pwd)
+tree=device/lenovo/sycamore_row_5G
+vendor=vendor/lenovo/sycamore_row_5G
+wifi=hardware/mediatek/wlan/config/wpa_supplicant.conf
+key=vendor/lineage-priv/keys/avb.pem
+
+[[ -f build/envsetup.sh && -d tools/extract-utils ]] || { echo 'Expected Android source root' >&2; exit 1; }
+exec 9< .
+flock -n 9 || { echo 'Another preparation is in progress' >&2; exit 1; }
+for path in "$tree-kernel" "$vendor"; do
+    if [[ -e "$path" || -L "$path" ]]; then
+        echo "Already present: $path. Reuse the prepared checkout or start from a clean one." >&2
+        exit 1
+    fi
+done
+for project in "$tree" hardware/mediatek vendor/lineage; do
+    changes=$(git -C "$project" status --porcelain)
+    if [[ -n "$changes" ]]; then
+        echo "Local changes in $project" >&2
+        exit 1
+    fi
+done
+git -C "$tree" apply --check "$pad/xt2575-4.patch"
+git -C vendor/lineage apply --check "$pad/offline-updates.patch"
+
+# extract-utils derives its output root from the library's physical location.
+# Stage it separately so a failed extraction cannot leave a partial vendor tree.
+work=$(mktemp -d "$PWD/device/lenovo/.xt2575.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+bash "$pad/extract-stock.sh" "$stock" "$work/dump"
+mkdir -p "$work/$tree" "$work/tools/extract-utils"
+ln -s "$PWD/prebuilts" "$work/prebuilts"
+cp -a tools/extract-utils/extract_utils "$work/tools/extract-utils/"
+git -C "$tree" archive HEAD | tar -x -C "$work/$tree"
+(
+    cd "$work/$tree"
+    git init -q
+    git apply "$pad/xt2575-4.patch"
+    cd "$work"
+    PYTHONPATH=tools/extract-utils python3 "$tree/extract-files.py" "$work/dump"
+)
+check_tree() {
+    local actual
+    actual=$(cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
+    if [[ ${actual%% *} != "$2" ]]; then
+        echo "Unexpected extracted files in $1 (digest ${actual%% *})" >&2
+        exit 1
+    fi
+}
+check_tree "$work/dump/kernel" 04e869790dba38d660ad3073a5fb51469f36509b18673839db47cbb94ab5a74b
+check_tree "$work/$vendor" 2635e20f4c0b26044067ed5511e5299119450540890c5d1664fbb5d5157795d2
+if [[ ! -e "$key" && ! -L "$key" ]]; then
+    (umask 077 && openssl genrsa -traditional -out "$work/avb.pem" 4096)
+    mkdir -p "$(dirname "$key")"
+    mv -n "$work/avb.pem" "$key"
+fi
+openssl rsa -in "$key" -passin pass: -noout -check >/dev/null
+mkdir -p "$(dirname "$vendor")"
+# All writes below are to previously checked clean paths. Restore them if
+# a later step fails, retaining the developer's AVB key for the next run.
+cp "$wifi" "$work/wifi.orig"
+rollback() {
+    if [[ ! -d "$work/$vendor" && -d "$vendor" ]]; then
+        mv -T "$vendor" "$work/$vendor"
+    fi
+    if [[ ! -d "$work/dump/kernel" && -d "$tree-kernel" ]]; then
+        mv -T "$tree-kernel" "$work/dump/kernel"
+    fi
+    cp "$work/wifi.orig" "$wifi"
+    if [[ -f "$work/updater-applied" ]]; then
+        git -C vendor/lineage apply -R "$pad/offline-updates.patch"
+    fi
+    git -C "$tree" apply -R "$pad/xt2575-4.patch"
+}
+git -C "$tree" apply "$pad/xt2575-4.patch"
+trap 'set +e; rollback; rm -rf -- "$work"' EXIT
+git -C vendor/lineage apply "$pad/offline-updates.patch"
+touch "$work/updater-applied"
+cp "$work/dump/vendor/etc/wifi/wpa_supplicant.conf" "$wifi"
+mv -T "$work/dump/kernel" "$tree-kernel"
+mv -T "$work/$vendor" "$vendor"
+trap 'rm -rf -- "$work"' EXIT
+echo 'XT2575-4 device tree and stock inputs ready'

@@ -1,0 +1,832 @@
+diff --git a/AndroidProducts.mk b/AndroidProducts.mk
+index c291af3..d21283a 100644
+--- a/AndroidProducts.mk
++++ b/AndroidProducts.mk
+@@ -8,7 +8,4 @@ PRODUCT_MAKEFILES := \
+
+-# Release config: LineageOS 23.2 targets bp4a (vendor/lineage/vars/aosp_target_release);
+-# older releases leave Launcher3 Overview flags off that the code requires.
+ COMMON_LUNCH_CHOICES := \
+-    lineage_sycamore_row_5G-bp4a-user \
+-    lineage_sycamore_row_5G-bp4a-userdebug \
+-    lineage_sycamore_row_5G-bp4a-eng
++    lineage_sycamore_row_5G-cp2a-user \
++    lineage_sycamore_row_5G-cp2a-userdebug
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 5633330..9b6f40c 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -4,6 +4,3 @@
+ #
+-# LineageOS 23.2 (Android 16) board config for the Lenovo Tab K11 Gen 2 5G
+-# (TB336ZA / sycamore_row_5G). MediaTek MT6835 (Dimensity 6300), GKI
+-# 5.15-android13 kernel. Modeled on the TB305FU (clove_row_wifi) tree.
+-#
++# Moto Pad XT2575-4, MT6835, GKI android13-5.15.
+
+@@ -49,2 +46,7 @@ BOARD_KERNEL_IMAGE_NAME := Image.lz4
+ KERNEL_PATH := $(DEVICE_PATH)-kernel
++# Optional separate link stage for RAM-constrained builds. Use only this tree's kernel.
++ifneq ($(wildcard $(KERNEL_PATH)/staged/Image.lz4),)
++TARGET_PREBUILT_KERNEL := $(KERNEL_PATH)/staged/Image.lz4
++TARGET_FORCE_PREBUILT_KERNEL := true
++endif
+ BOARD_PREBUILT_DTBIMAGE_DIR := $(KERNEL_PATH)/dtb
+@@ -86,9 +88,4 @@ BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
+
+-# A/B OTA. The stock LK boots our self-signed boot chain (boot, init_boot,
+-# vendor_boot, vbmeta*) on either slot, so the OTA ships it like any other
+-# device. Firmware (preloader, lk, tee, gz, scp, sspm, spmfw, md1img, ...) is
+-# not shipped: both slots must already carry the same stock 17.5.10.354
+-# firmware. LK loads boot, init_boot and vendor_boot at full partition size,
+-# so init_boot_b must be 8 MiB like init_boot_a (stock GPTs had 15 MiB; see
+-# README.md).
++# XT2575-4 init_boot_a is 8 MiB and init_boot_b is 15 MiB.
++# Partition list for compilation only. Slot B bootability is unverified.
+ AB_OTA_PARTITIONS += \
+@@ -122,3 +119,3 @@ BOARD_MAIN_PARTITION_LIST := \
+     system_dlkm
+-# Leave ~128 MiB headroom in the 0x2c0000000 super for both slots.
++# Retain the smaller build budget of the reference device.
+ BOARD_MAIN_SIZE := 10200547328
+@@ -180,3 +177,3 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
+ # Security patch level (stock ZUI 17.5 / Android 16).
+-VENDOR_SECURITY_PATCH := 2026-08-05
++VENDOR_SECURITY_PATCH := 2026-09-05
+ BOOT_SECURITY_PATCH := 2024-05-05
+@@ -195,18 +192,21 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/frame
+
+-# Verified Boot. The bootloader is unlocked (orange state); the stock LK boots
+-# a vbmeta signed with any key and only enforces its hashes for the images it
+-# loads. The build self-signs with the AVB test key.
++# Match the stock AVB chain and require a local signing key.
+ BOARD_AVB_ENABLE := true
+ BOARD_AVB_ALGORITHM := SHA256_RSA4096
+-BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
++BOARD_AVB_KEY_PATH := vendor/lineage-priv/keys/avb.pem
+ BOARD_AVB_ROLLBACK_INDEX := 0
+
+-BOARD_AVB_VBMETA_SYSTEM := system system_ext product
+-BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
++BOARD_AVB_BOOT_KEY_PATH := $(BOARD_AVB_KEY_PATH)
++BOARD_AVB_BOOT_ALGORITHM := SHA256_RSA4096
++BOARD_AVB_BOOT_ROLLBACK_INDEX := 0
++BOARD_AVB_BOOT_ROLLBACK_INDEX_LOCATION := 3
++
++BOARD_AVB_VBMETA_SYSTEM := system
++BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := vendor/lineage-priv/keys/avb.pem
+ BOARD_AVB_VBMETA_SYSTEM_ALGORITHM := SHA256_RSA4096
+ BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX := 0
+-BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 1
++BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 2
+
+ BOARD_AVB_VBMETA_VENDOR := vendor
+-BOARD_AVB_VBMETA_VENDOR_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
++BOARD_AVB_VBMETA_VENDOR_KEY_PATH := vendor/lineage-priv/keys/avb.pem
+ BOARD_AVB_VBMETA_VENDOR_ALGORITHM := SHA256_RSA4096
+@@ -216,2 +216,3 @@ BOARD_AVB_VBMETA_VENDOR_ROLLBACK_INDEX_LOCATION := 4
+ # Wi-Fi (MediaTek connac wlan).
++BOARD_WLAN_DEVICE := MediaTek
+ WPA_SUPPLICANT_VERSION := VER_0_8_X
+diff --git a/configs/permissions/android.hardware.hardware_keystore.xml b/configs/permissions/android.hardware.hardware_keystore.xml
+new file mode 100644
+index 0000000..2ebf1fe
+--- /dev/null
++++ b/configs/permissions/android.hardware.hardware_keystore.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright 2021 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++<permissions>
++  <feature name="android.hardware.hardware_keystore" version="200" />
++</permissions>
+diff --git a/configs/permissions/android.hardware.keystore.app_attest_key.xml b/configs/permissions/android.hardware.keystore.app_attest_key.xml
+new file mode 100644
+index 0000000..8adc439
+--- /dev/null
++++ b/configs/permissions/android.hardware.keystore.app_attest_key.xml
+@@ -0,0 +1,20 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2021 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<!-- Feature for devices that support app attestation keys (i.e. KeyMint 1.0). -->
++<permissions>
++    <feature name="android.hardware.keystore.app_attest_key" />
++</permissions>
+diff --git a/configs/permissions/android.hardware.se.omapi.prebuilt.xml b/configs/permissions/android.hardware.se.omapi.prebuilt.xml
+new file mode 100644
+index 0000000..9c6f143
+--- /dev/null
++++ b/configs/permissions/android.hardware.se.omapi.prebuilt.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2019 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<!-- This feature indicates that the device supports The device supports
++     Open Mobile API capable UICC-based secure elements-->
++<permissions>
++    <feature name="android.hardware.se.omapi.uicc" />
++</permissions>
+diff --git a/configs/vintf/framework_compatibility_matrix.xml b/configs/vintf/framework_compatibility_matrix.xml
+index 2ee6452..2146203 100644
+--- a/configs/vintf/framework_compatibility_matrix.xml
++++ b/configs/vintf/framework_compatibility_matrix.xml
+@@ -211,10 +211,2 @@
+     </hal>
+-    <hal format="hidl">
+-        <name>vendor.lenovo.hardware.persist_storage</name>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IFileUtils</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+diff --git a/device.mk b/device.mk
+index a665945..42f6da8 100644
+--- a/device.mk
++++ b/device.mk
+@@ -8,9 +8,2 @@ LOCAL_PATH := device/lenovo/sycamore_row_5G
+ # -- A/B / update_engine -------------------------------------------------
+-# Updater: builds are GitHub releases of this repo, listed in {device}.json on
+-# its gh-pages branch (written by tools/make-ota-json.py). Raw github URLs
+-# would exceed the 91-byte property limit, and release "latest" links
+-# redirect, which the Updater does not follow for its JSON.
+-PRODUCT_SYSTEM_EXT_PROPERTIES += \
+-    lineage.updater.uri=https://9cb14c1ec0.github.io/android_device_lenovo_sycamore_row_5G-lineage/{device}.json
+-
+ # Only the partitions we actually build are listed for postinstall.
+@@ -23,10 +16,11 @@ AB_OTA_POSTINSTALL_CONFIG += \
+ # -- Shipping API level ----------------------------------------------------
+-# The stock device launched on Android 14 (ro.product.first_api_level=34) and
+-# its vendor is HIDL-based (Beanpod Keymaster 4.1 among others). This MUST be
+-# set: with PRODUCT_SHIPPING_API_LEVEL unset, main.mk installs NONE of the
+-# PRODUCT_PACKAGES_SHIPPING_API_LEVEL_* lists, so hwservicemanager is dropped
+-# (leaving a dangling /system/bin/hwservicemanager compat symlink). keystore2
+-# then never reaches Keymaster, vold blocks on keystore2 at late-fs, and the
+-# boot hangs on the LK splash forever.
+-PRODUCT_SHIPPING_API_LEVEL := 34
++# XT2575-4 vendor/build.prop reports first API 35, board API 33.
++PRODUCT_SHIPPING_API_LEVEL := 35
++
++# The API 35 product still uses an API 33 vendor with HIDL services.
++# Android 17 includes these automatically only for products launched through 34.
++PRODUCT_PACKAGES += \
++    hwservicemanager \
++    android.hidl.allocator@1.0-service \
++    android.hidl.memory@1.0-impl
+
+@@ -86,2 +80,7 @@ PRODUCT_COPY_FILES += \
+
++PRODUCT_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay
++PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS += $(LOCAL_PATH)/overlay
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/display_settings.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/display_settings.xml
++
+ # -- Overlays ------------------------------------------------------------
+@@ -140,3 +139,5 @@ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
+-    frameworks/native/data/etc/android.hardware.sensor.proximity.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.proximity.xml \
++    $(LOCAL_PATH)/configs/permissions/android.hardware.hardware_keystore.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/xt2575.hardware_keystore.xml \
++    $(LOCAL_PATH)/configs/permissions/android.hardware.keystore.app_attest_key.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.keystore.app_attest_key.xml \
++    $(LOCAL_PATH)/configs/permissions/android.hardware.se.omapi.prebuilt.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.se.omapi.prebuilt.xml \
+     frameworks/native/data/etc/android.hardware.sensor.stepcounter.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepcounter.xml \
+@@ -257,8 +258,3 @@ PRODUCT_PACKAGES += \
+
+-# Wi-Fi: AOSP service. Lenovo's libwifi-hal-mtk.so is built against the
+-# Android 15 wifi_hal.h; libwifi-hal-wrapper translates its function table.
+-# This firmware's HAL predates the Android 14 QPR2 RTT v3 entries.
+-$(call soong_config_set_bool,mediatek_wifi_hal,use_pre_baklava_qpr0_struct,true)
+-$(call soong_config_set_bool,mediatek_wifi_hal,use_pre_u_qpr2_struct,true)
+-
++# Lineage 24 links the MediaTek Wi-Fi HAL from hardware/mediatek/wlan.
+ PRODUCT_PACKAGES += \
+@@ -266,3 +262,3 @@ PRODUCT_PACKAGES += \
+     hostapd \
+-    libwifi-hal-wrapper \
++    wpa_supplicant.conf \
+     wlan_assistant
+@@ -306,14 +302,2 @@ $(call inherit-product, vendor/lenovo/sycamore_row_5G/sycamore_row_5G-vendor.mk)
+
+-# -- Bring-up debugging ---------------------------------------------------------
+-# Trust a local adb key (git-ignored adb_keys) so adb works from the first
+-# boot, before setup. Builds without the file are unaffected.
+-ifneq ($(wildcard $(LOCAL_PATH)/adb_keys),)
+-PRODUCT_ADB_KEYS := $(LOCAL_PATH)/adb_keys
+-endif
+-
+-# eSIM: the second SIM slot is an eUICC. OpenEUICC (packages/apps/OpenEUICC,
+-# see .repo/local_manifests/sycamore_row_5G.xml) is the privileged LPA.
+-PRODUCT_PACKAGES += \
+-    OpenEUICC
+-
+ # IMS (VoLTE/VoWiFi): MediaTek ImsService adapted to AOSP telephony
+@@ -326,2 +310,4 @@ $(call inherit-product, vendor/mediatek/ims/ims.mk)
+ PRODUCT_PACKAGES += \
++    Contacts \
++    QuickSearchBox \
+     Dialer
+diff --git a/display_settings.xml b/display_settings.xml
+new file mode 100644
+index 0000000..099415b
+--- /dev/null
++++ b/display_settings.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<display-settings>
++    <config identifier="1" />
++</display-settings>
+diff --git a/extract-files.py b/extract-files.py
+index e75d1c0..ae75c56 100755
+--- a/extract-files.py
++++ b/extract-files.py
+@@ -41,2 +41,5 @@ lib_fixups: lib_fixups_user_type = {
+     **lib_fixups,
++    'libformatter': lib_fixup_vendor_suffix,
++    # The suspend HIDL library is provided at runtime by VNDK 33.
++    'android.system.suspend@1.0': lib_fixup_remove,
+     # Beanpod KeyMint was linked against the VNDK 33 keymint-V2-ndk, which still
+@@ -48,2 +51,7 @@ lib_fixups: lib_fixups_user_type = {
+ blob_fixups: blob_fixups_user_type = {
++    'vendor/firmware/wifi.cfg': blob_fixup()
++        .add_line_if_missing('BaMissTimeoutMs 50'),
++    # The stock GPS library and AOSP netlink both install as libmnl.so.
++    'vendor/bin/mnld': blob_fixup()
++        .replace_needed('libmnl.so', 'libmnl-mtk-gps.so'),
+     # Beanpod KeyMint 2.0 links the stock (Android 13) keymaster / keymint
+@@ -105,3 +113,2 @@ blob_fixups: blob_fixups_user_type = {
+         'vendor/bin/hw/android.hardware.graphics.allocator-V2-service-mediatek',
+-        'vendor/lib64/egl/libGLES_mali.so',
+         'vendor/lib64/hw/android.hardware.graphics.allocator-V2-mediatek.so',
+@@ -110,4 +117,2 @@ blob_fixups: blob_fixups_user_type = {
+         'vendor/lib64/libcodec2_fsr.so',
+-        'vendor/lib64/libgpud.so',
+-        'vendor/lib64/libmtkcam_grallocutils.so',
+         'vendor/lib64/vendor.mediatek.hardware.camera.isphal-V1-ndk.so',
+@@ -116,3 +121,2 @@ blob_fixups: blob_fixups_user_type = {
+         'vendor/lib64/vendor.mediatek.hardware.pq_aidl-V7-ndk.so',
+-        'vendor/lib/egl/libGLES_mali.so',
+         'vendor/lib/hw/android.hardware.graphics.allocator-V2-mediatek.so',
+@@ -120,3 +124,2 @@ blob_fixups: blob_fixups_user_type = {
+         'vendor/lib/libcodec2_fsr.so',
+-        'vendor/lib/libgpud.so',
+         'vendor/lib/vendor.mediatek.hardware.pq_aidl-V2-ndk.so',
+@@ -144,8 +147,2 @@ blob_fixups: blob_fixups_user_type = {
+         .replace_needed('libaudio_aidl_conversion_common_ndk.so', 'libaudio_aidl_conversion_common_ndk_prebuilt.so'),
+-    (
+-        'vendor/bin/mnld',
+-        'vendor/lib/libaalservice.so',
+-        'vendor/lib64/libaalservice.so',
+-    ): blob_fixup()
+-        .replace_needed('android.hardware.sensors-V2-ndk.so', 'android.hardware.sensors-V3-ndk.so'),
+     (
+diff --git a/lineage_sycamore_row_5G.mk b/lineage_sycamore_row_5G.mk
+index 87e035f..0f139dd 100644
+--- a/lineage_sycamore_row_5G.mk
++++ b/lineage_sycamore_row_5G.mk
+@@ -24,23 +24,10 @@ $(call inherit-product, device/lenovo/sycamore_row_5G/device.mk)
+ # Full LineageOS for a tablet with cellular (5G variant).
+-# Opt-in bring-up diagnostics (TB336ZA_BRINGUP=true, userdebug only):
+-# unauthenticated root ADB before /data mounts, plus log collectors in
+-# /metadata/bootstat. See bringup/README.md.
+-ifeq ($(TB336ZA_BRINGUP)-$(TARGET_BUILD_VARIANT),true-userdebug)
+-WITH_ADB_INSECURE := 1
+-PRODUCT_PACKAGES += tb336za_adbd
+-endif
+ $(call inherit-product, vendor/lineage/config/common_full_tablet.mk)
+
++PRODUCT_CHARACTERISTICS := tablet
+ PRODUCT_DEVICE := sycamore_row_5G
+ PRODUCT_NAME := lineage_sycamore_row_5G
+-PRODUCT_BRAND := Lenovo
+-PRODUCT_MODEL := TB336ZA
+-PRODUCT_MANUFACTURER := LENOVO
+-
+-PRODUCT_GMS_CLIENTID_BASE := android-lenovo
+-
++PRODUCT_BRAND := Motorola
++PRODUCT_MODEL := XT2575-4
++PRODUCT_MANUFACTURER := MOTOROLA
+ PRODUCT_USE_DYNAMIC_PARTITIONS := true
+-
+-# Stock build fingerprint (Android 16 / BP2A.250605.031.A3). Stock ships the
+-# same system image for the ZA/ZU 5G SKUs, fingerprinted as TB336ZU.
+-BUILD_FINGERPRINT := Lenovo/TB336ZA/TB336ZA:16/BP2A.250605.031.A3/__ROW:user/release-keys
+diff --git a/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml b/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+new file mode 100644
+index 0000000..e0ea27f
+--- /dev/null
++++ b/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <integer name="def_user_rotation">1</integer>
++    <bool name="def_accelerometer_rotation">true</bool>
++    <bool name="def_screen_brightness_automatic_mode">true</bool>
++</resources>
+diff --git a/product.prop b/product.prop
+index 036a426..a5041a0 100644
+--- a/product.prop
++++ b/product.prop
+@@ -1,2 +1,2 @@
+-# Product properties for sycamore_row_5G (TB336ZA).
++# Product properties for sycamore_row_5G (XT2575-4).
+
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index c9d4126..de4ea5e 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -1,7 +1,4 @@
+-# Proprietary files for Lenovo Tab K11 Gen 2 5G (TB336ZA / sycamore_row_5G).
++# Proprietary files for Moto Pad XT2575-4 (sycamore_row_5G).
+ #
+-# From stock Lenovo Android 16 firmware 17.5.10.354 (ro.vendor.build.id=
+-# BP2A.250605.031.A3, incremental 354). Seeded from the TB305FU
+-# (clove_row_wifi) list, adapted for MT6835, and filtered to blobs present in
+-# this device's stock dump. Init scripts, fstabs, sepolicy, VINTF manifests,
++# Based on TB336ZA, filtered against Motorola vendor 696ccc_021. Init scripts, fstabs, sepolicy, VINTF manifests,
+ # permissions and props come from the device tree or the LineageOS build.
+@@ -426,3 +423,2 @@ vendor/etc/wfd_source_capability.csv
+ vendor/etc/wifi/p2p_supplicant_overlay.conf
+-vendor/etc/wifi/wpa_supplicant.conf
+ vendor/etc/wifi/wpa_supplicant_overlay.conf
+@@ -580,3 +576,3 @@ vendor/lib/libfgauge_gm30.so
+ vendor/lib/libfile_op.so
+-vendor/lib/libformatter.so
++vendor/lib/libformatter.so;MODULE_SUFFIX=_vendor
+ vendor/lib/libged.so
+@@ -661,7 +657,3 @@ vendor/lib/vendor.mediatek.hardware.apmonitor@2.0.so
+ vendor/lib/vendor.mediatek.hardware.audio@6.1.so
+-vendor/lib/vendor.mediatek.hardware.bluetooth.audio-V1-ndk.so
+-vendor/lib/vendor.mediatek.hardware.bluetooth.audio@2.1.so
+-vendor/lib/vendor.mediatek.hardware.bluetooth.audio@2.2.so
+ vendor/lib/vendor.mediatek.hardware.mdmonitor@1.0.so
+-vendor/lib/vendor.mediatek.hardware.netdagent@1.0.so
+ vendor/lib/vendor.mediatek.hardware.pq@2.0.so
+@@ -822,3 +814,3 @@ vendor/lib64/libfile_op.so
+ vendor/lib64/libforkexecwrap.so
+-vendor/lib64/libformatter.so
++vendor/lib64/libformatter.so;MODULE_SUFFIX=_vendor
+ vendor/lib64/libged.so
+@@ -853,3 +845,3 @@ vendor/lib64/libmmprofile.so
+ vendor/lib64/libmnetlink_v104.so
+-vendor/lib64/libmnl.so
++vendor/lib64/libmnl.so:vendor/lib64/libmnl-mtk-gps.so;FIX_SONAME
+ vendor/lib64/libmsbc_mtk.so
+@@ -998,5 +990,2 @@ vendor/lib64/vendor.mediatek.hardware.apmonitor@2.0.so
+ vendor/lib64/vendor.mediatek.hardware.audio@6.1.so
+-vendor/lib64/vendor.mediatek.hardware.bluetooth.audio-V1-ndk.so
+-vendor/lib64/vendor.mediatek.hardware.bluetooth.audio@2.1.so
+-vendor/lib64/vendor.mediatek.hardware.bluetooth.audio@2.2.so
+ vendor/lib64/vendor.mediatek.hardware.camera.frhandler@1.0.so
+@@ -1005,3 +994,2 @@ vendor/lib64/vendor.mediatek.hardware.camera.security@1.0.so
+ vendor/lib64/vendor.mediatek.hardware.composer_ext@1.0.so
+-vendor/lib64/vendor.mediatek.hardware.lbs@1.0.so
+ vendor/lib64/vendor.mediatek.hardware.mdmonitor@1.0.so
+@@ -1019,3 +1007,2 @@ vendor/lib64/vendor.mediatek.hardware.mtkradioex.smartratswitch-V1-ndk.so
+ vendor/lib64/vendor.mediatek.hardware.mtkradioex.voice-V1-ndk.so
+-vendor/lib64/vendor.mediatek.hardware.netdagent@1.0.so
+ vendor/lib64/vendor.mediatek.hardware.power@1.1.so
+@@ -1071,3 +1058,2 @@ vendor/bin/hw/vendor.lenovo.hardware.keyboard-service
+ vendor/bin/hw/vendor.lenovo.hardware.misc-service
+-vendor/bin/hw/vendor.lenovo.hardware.persist_storage@1.0-service
+ vendor/bin/hw/vendor.mediatek.hardware.gnss.batching-service
+@@ -1114,3 +1100,2 @@ vendor/lib64/hw/mtkgeofence.default.so
+ vendor/lib64/hw/sensors.mediatek.V2.0.so
+-vendor/lib64/hw/vendor.lenovo.hardware.persist_storage@1.0-impl.so
+ vendor/lib64/hw/vendor.mediatek.hardware.mms@1.7-impl.so
+@@ -1140,60 +1125,2 @@ vendor/lib64/libCamera_gc05a2lcefrontmipiraw_Video_720.so
+ vendor/lib64/libCamera_gc05a2lcefrontmipiraw_Video_720_face.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Face_Capture_Beauty.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Face_Capture_Bokeh.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_HDR_NEGATIVE_Capture.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Preview_HDR.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Capture_Beauty.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Capture_Bokeh.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Preview_Beauty.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Preview_Bokeh.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_XTS_Capture.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_XTS_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_Capture.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_TXHY_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_ins_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_wechat_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_zoom_Capture.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Third_zoom_Preview.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Video_1080_face.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Video_720.so
+-vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Video_720_face.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_1080_Face_Video.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_1080_Scene_Video.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_1080_Scene_Video_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_1080_Scene_Video_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Capture_1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Capture_2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Preview.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Preview_1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Preview_2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_3rd_Preview_3.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_720_Face_Video.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_720_Scene_Video.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_720_Scene_Video_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_720_Scene_Video_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Default_Flash_Preview.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Doc_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Doc_Capture_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Capture_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Capture_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Preview.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Preview_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Preview_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Filllight_Face_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Filllight_Flash_Preview.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Filllight_Scene_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Flash_Face_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Flash_Preview.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Flash_Scene_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_NEGATIVE_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_POSITIVE_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_Scene_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Capture_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Capture_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Preview_Zoom1.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Preview_Zoom2.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_XTS_Capture.so
+-vendor/lib64/libCamera_gc08a3qtechrearmipiraw_XTS_Preview.so
+ vendor/lib64/libCamera_gc08a8ofilmrearmipiraw_1080_Face_Video.so
+@@ -1462,3 +1389,2 @@ vendor/lib64/vendor.lenovo.hardware.keyboard-V2-ndk.so
+ vendor/lib64/vendor.lenovo.hardware.misc-V1-ndk.so
+-vendor/lib64/vendor.lenovo.hardware.persist_storage@1.0.so
+ vendor/lib64/vendor.mediatek.hardware.apuware.apusys-V1-ndk.so
+@@ -1555,3 +1481,2 @@ vendor/etc/init/vendor.lenovo.hardware.keyboard.rc
+ vendor/etc/init/vendor.lenovo.hardware.misc-service.rc
+-vendor/etc/init/vendor.lenovo.hardware.persist_storage@1.0-service.rc
+ vendor/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc
+@@ -1580,3 +1505,2 @@ vendor/etc/vintf/manifest/vendor.lenovo.hardware.keyboard.xml
+ vendor/etc/vintf/manifest/vendor.lenovo.hardware.misc-service.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.persist_storage@1.0-service.xml
+
+@@ -1620,4 +1544,2 @@ vendor/lib/vendor.mediatek.hardware.pq_aidl-V1-ndk.so
+ vendor/lib64/gc05a2_lce_front_mipi_raw_IdxMgr.so
+-vendor/lib64/gc05a3_txd_front_mipi_raw_IdxMgr.so
+-vendor/lib64/gc08a3_qtech_rear_mipi_raw_IdxMgr.so
+ vendor/lib64/gc08a8_ofilm_rear_mipi_raw_IdxMgr.so
+@@ -1706,4 +1628,2 @@ vendor/lib64/mt6835/arm.mali.platform-V1-ndk.so:vendor/lib64/arm.mali.platform-V
+ vendor/lib64/mt6835/gc05a2_lce_front_mipi_raw_tuning.so:vendor/lib64/gc05a2_lce_front_mipi_raw_tuning.so
+-vendor/lib64/mt6835/gc05a3_txd_front_mipi_raw_tuning.so:vendor/lib64/gc05a3_txd_front_mipi_raw_tuning.so
+-vendor/lib64/mt6835/gc08a3_qtech_rear_mipi_raw_tuning.so:vendor/lib64/gc08a3_qtech_rear_mipi_raw_tuning.so
+ vendor/lib64/mt6835/gc08a8_ofilm_rear_mipi_raw_tuning.so:vendor/lib64/gc08a8_ofilm_rear_mipi_raw_tuning.so
+@@ -1719,19 +1639,2 @@ vendor/lib64/mt6835/libCamera_gc05a2lcefrontmipiraw_Scene_Preview.so:vendor/lib6
+ vendor/lib64/mt6835/libCamera_gc05a2lcefrontmipiraw_Video_1080.so:vendor/lib64/libCamera_gc05a2lcefrontmipiraw_Video_1080.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_Face_Capture.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Face_Capture.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_Flash_Capture.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Flash_Capture.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_HDR_Capture.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_HDR_Capture.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_HDR_Reconfig_Preview.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_HDR_Reconfig_Preview.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_HDR_Reconfig_Video.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_HDR_Reconfig_Video.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_Scene_Capture.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Capture.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_Scene_Preview.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Scene_Preview.so
+-vendor/lib64/mt6835/libCamera_gc05a3txdfrontmipiraw_Video_1080.so:vendor/lib64/libCamera_gc05a3txdfrontmipiraw_Video_1080.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_E2EHDR_Preview.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_E2EHDR_Preview.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_E2EHDR_Video.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_E2EHDR_Video.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_Face_Capture.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Face_Capture.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_HDR_Face_Capture.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_Face_Capture.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_HDR_Reconfig_Preview.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_Reconfig_Preview.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_HDR_Reconfig_Video.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_HDR_Reconfig_Video.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_P1_YUV.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_P1_YUV.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_Scene_Capture.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Capture.so
+-vendor/lib64/mt6835/libCamera_gc08a3qtechrearmipiraw_Scene_Preview.so:vendor/lib64/libCamera_gc08a3qtechrearmipiraw_Scene_Preview.so
+ vendor/lib64/mt6835/libCamera_gc08a8ofilmrearmipiraw_E2EHDR_Preview.so:vendor/lib64/libCamera_gc08a8ofilmrearmipiraw_E2EHDR_Preview.so
+@@ -1864,4 +1767,2 @@ vendor/lib64/libcamera2ndk_vendor.so:vendor/lib64/libcamera2ndk_vendor-v33.so;FI
+
+-# Stock MediaTek Wi-Fi HAL, loaded through libwifi-hal-wrapper.
+-vendor/lib64/libwifi-hal.so:vendor/lib64/libwifi-hal-mtk.so;FIX_SONAME
+
+@@ -2632 +2533,4 @@ vendor/bin/hw/wpa_supplicant:vendor/bin/hw/wpa_supplicant_mtk
+ vendor/lib64/libkeystore-wifi-hidl.so
++
++# Legacy light HAL required by the stock factory binary
++vendor/lib64/android.hardware.light@2.0.so
+diff --git a/rootdir/etc/fstab.mt6835 b/rootdir/etc/fstab.mt6835
+index cf217c0..d4bd648 100644
+--- a/rootdir/etc/fstab.mt6835
++++ b/rootdir/etc/fstab.mt6835
+@@ -8,13 +8,13 @@
+ # 132 "vendor/mediatek/proprietary/hardware/fstab/mt6835/fstab.in.mt6835"
+-system /system erofs ro wait,slotselect,logical,first_stage_mount
+-system /system ext4 ro wait,slotselect,logical,first_stage_mount
+-system_ext /system_ext erofs ro wait,slotselect,logical,first_stage_mount
+-system_ext /system_ext ext4 ro wait,slotselect,logical,first_stage_mount
++system /system erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
++system /system ext4 ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
++system_ext /system_ext erofs ro wait,slotselect,avb,logical,first_stage_mount
++system_ext /system_ext ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+-vendor /vendor erofs ro wait,slotselect,logical,first_stage_mount
+-vendor /vendor ext4 ro wait,slotselect,logical,first_stage_mount
++vendor /vendor erofs ro wait,slotselect,avb=vbmeta_vendor,logical,first_stage_mount
++vendor /vendor ext4 ro wait,slotselect,avb=vbmeta_vendor,logical,first_stage_mount
+
+
+-product /product erofs ro wait,slotselect,logical,first_stage_mount
+-product /product ext4 ro wait,slotselect,logical,first_stage_mount
++product /product erofs ro wait,slotselect,avb,logical,first_stage_mount
++product /product ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+@@ -25,12 +25,12 @@ product /product ext4 ro wait,slotselect,logical,first_stage_mount
+
+-vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,logical,first_stage_mount
+-vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,logical,first_stage_mount
++vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,avb,logical,first_stage_mount
++vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+
+-odm_dlkm /odm_dlkm erofs ro wait,slotselect,logical,first_stage_mount
+-odm_dlkm /odm_dlkm ext4 ro wait,slotselect,logical,first_stage_mount
++odm_dlkm /odm_dlkm erofs ro wait,slotselect,avb,logical,first_stage_mount
++odm_dlkm /odm_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+
+-system_dlkm /system_dlkm erofs ro wait,slotselect,logical,first_stage_mount
+-system_dlkm /system_dlkm ext4 ro wait,slotselect,logical,first_stage_mount
++system_dlkm /system_dlkm erofs ro wait,slotselect,avb,logical,first_stage_mount
++system_dlkm /system_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+diff --git a/rootdir/etc/fstab.mt8755dm b/rootdir/etc/fstab.mt8755dm
+index 47049d6..8556d00 100644
+--- a/rootdir/etc/fstab.mt8755dm
++++ b/rootdir/etc/fstab.mt8755dm
+@@ -8,9 +8,9 @@
+ # 156 "vendor/mediatek/proprietary/hardware/fstab/mt6835/fstab.in.mt6835dm"
+-system /system erofs ro wait,slotselect,logical,first_stage_mount
+-system_ext /system_ext erofs ro wait,slotselect,logical,first_stage_mount
++system /system erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
++system_ext /system_ext erofs ro wait,slotselect,avb,logical,first_stage_mount
+
+-vendor /vendor ext4 ro wait,slotselect,logical,first_stage_mount
++vendor /vendor ext4 ro wait,slotselect,avb=vbmeta_vendor,logical,first_stage_mount
+
+
+-product /product ext4 ro wait,slotselect,logical,first_stage_mount
++product /product ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+@@ -20,6 +20,6 @@ product /product ext4 ro wait,slotselect,logical,first_stage_mount
+
+-vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,logical,first_stage_mount
++vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+
+-odm_dlkm /odm_dlkm ext4 ro wait,slotselect,logical,first_stage_mount
++odm_dlkm /odm_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
+
+diff --git a/rootdir/etc/init.cgroup.rc b/rootdir/etc/init.cgroup.rc
+index cf78864..0ff4d02 100644
+--- a/rootdir/etc/init.cgroup.rc
++++ b/rootdir/etc/init.cgroup.rc
+@@ -48 +48,6 @@ on property:sys.boot_completed=1
+     write /dev/cpuctl/background/cpu.uclamp.latency_sensitive 0
++on property:sys.boot_completed=1
++    write /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/up_rate_limit_us 0
++    write /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/down_rate_limit_us 22000
++    write /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/up_rate_limit_us 0
++    write /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/down_rate_limit_us 22000
+diff --git a/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml b/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml
+index 33f40e0..46a84ef 100644
+--- a/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml
++++ b/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml
+@@ -6,3 +6,3 @@
+ <resources>
+-    <!-- Wi-Fi only tablet -->
++    <!-- Moto Pad XT2575-4 -->
+
+@@ -33,42 +33,89 @@
+
++
++    <!-- XT2575-4 stock ZuiSycamoreRowFrameworksOverlay, with equivalent legacy backlight mapping. -->
+     <bool name="config_automatic_brightness_available">true</bool>
++    <integer name="config_autoBrightnessBrighteningLightDebounce">2000</integer>
++    <integer name="config_autoBrightnessDarkeningLightDebounce">3000</integer>
+     <integer-array name="config_autoBrightnessLevels">
+-        <item>128</item>
+-        <item>256</item>
+-        <item>384</item>
+-        <item>512</item>
+-        <item>640</item>
+-        <item>768</item>
+-        <item>896</item>
+-        <item>1024</item>
+-        <item>2048</item>
+-        <item>4096</item>
+-        <item>6144</item>
+-        <item>8192</item>
+-        <item>10240</item>
+-        <item>12288</item>
+-        <item>14336</item>
+-        <item>16384</item>
+-        <item>18432</item>
++        <item>5</item>
++        <item>15</item>
++        <item>40</item>
++        <item>100</item>
++        <item>180</item>
++        <item>400</item>
++        <item>550</item>
++        <item>1000</item>
++        <item>1500</item>
++        <item>2000</item>
++        <item>2500</item>
++        <item>3000</item>
++        <item>4000</item>
++    </integer-array>
++    <integer-array name="config_screenBrightnessNits">
++        <item>0</item>
++        <item>8</item>
++        <item>30</item>
++        <item>70</item>
++        <item>100</item>
++        <item>120</item>
++        <item>150</item>
++        <item>180</item>
++        <item>210</item>
++        <item>270</item>
++        <item>340</item>
++        <item>420</item>
++        <item>480</item>
++        <item>550</item>
++    </integer-array>
++    <integer-array name="config_screenBrightnessBacklight">
++        <item>0</item>
++        <item>5</item>
++        <item>15</item>
++        <item>36</item>
++        <item>51</item>
++        <item>61</item>
++        <item>77</item>
++        <item>92</item>
++        <item>107</item>
++        <item>138</item>
++        <item>173</item>
++        <item>214</item>
++        <item>244</item>
++        <item>255</item>
++    </integer-array>
++    <integer-array name="config_autoBrightnessDisplayValuesNits">
++        <item>8</item>
++        <item>8</item>
++        <item>30</item>
++        <item>70</item>
++        <item>100</item>
++        <item>120</item>
++        <item>150</item>
++        <item>180</item>
++        <item>210</item>
++        <item>270</item>
++        <item>340</item>
++        <item>420</item>
++        <item>480</item>
++        <item>550</item>
+     </integer-array>
+     <integer-array name="config_autoBrightnessLcdBacklightValues">
+-        <item>8</item>
+-        <item>64</item>
+-        <item>98</item>
+-        <item>104</item>
+-        <item>110</item>
+-        <item>116</item>
+-        <item>122</item>
+-        <item>128</item>
+-        <item>134</item>
+-        <item>182</item>
+-        <item>255</item>
+-        <item>255</item>
+-        <item>255</item>
+-        <item>255</item>
+-        <item>255</item>
+-        <item>255</item>
+-        <item>255</item>
++        <item>5</item>
++        <item>5</item>
++        <item>15</item>
++        <item>36</item>
++        <item>51</item>
++        <item>61</item>
++        <item>77</item>
++        <item>92</item>
++        <item>107</item>
++        <item>138</item>
++        <item>173</item>
++        <item>214</item>
++        <item>244</item>
+         <item>255</item>
+     </integer-array>
++    <integer-array name="non_removable_euicc_slots">
++        <item>1</item>
++    </integer-array>
+ </resources>
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 7742741..033a6f9 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -1,4 +1 @@
+-# Temporary daemon installed outside APEX for pre-data bring-up.
+-/system_ext/bin/tb336za_adbd    u:object_r:adbd_exec:s0
+-
+ # Stock Beanpod executable name differs from the platform default pattern.
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index b941082..f150381 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -19,3 +19,9 @@ genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/mt6377-rtc/rtc/rt
+ genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/mt6377-rtc/wakeup u:object_r:sysfs_wakeup:s0
+-genfscon sysfs /devices/platform/soc/1c804000.spmi/spmi-0/0-04/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/soc:lenovo_kb/wakeup u:object_r:sysfs_wakeup:s0
++
++# XT2575-4 stock charger and Type-C wakeup nodes.
++genfscon sysfs /devices/platform/soc/11b20000.i2c/i2c-3/3-006b/power_supply/charger/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/11db2000.i2c/i2c-7/7-0020/tcpc/type_c_port0/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/11b20000.i2c/i2c-3/3-006b/power_supply/charger/ u:object_r:sysfs_batteryinfo:s0
++genfscon sysfs /devices/platform/soc/11db2000.i2c/i2c-7/7-0020/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/11b20000.i2c/i2c-3/3-006b/wakeup u:object_r:sysfs_wakeup:s0
+diff --git a/sepolicy/vendor/hal_wifi_supplicant_default.te b/sepolicy/vendor/hal_wifi_supplicant_default.te
+new file mode 100644
+index 0000000..a6e958a
+--- /dev/null
++++ b/sepolicy/vendor/hal_wifi_supplicant_default.te
+@@ -0,0 +1,2 @@
++# The stock MTK supplicant sets its groups and drops from root to wifi at startup.
++allow hal_wifi_supplicant_default self:capability { setgid setuid };
+diff --git a/system.prop b/system.prop
+index 3cc7762..d5416a7 100644
+--- a/system.prop
++++ b/system.prop
+@@ -1,2 +1,3 @@
+-# System properties for sycamore_row_5G (TB336ZA).
++# System properties for sycamore_row_5G (XT2575-4).
+ ro.control_privapp_permissions=enforce
++ro.bootanim.set_orientation_logical_0=ORIENTATION_90
+diff --git a/vendor.prop b/vendor.prop
+index f3cf848..23782a2 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -1,2 +1,2 @@
+-# Vendor properties for sycamore_row_5G (TB336ZA). Seeded; tune during bring-up.
++# Vendor properties for sycamore_row_5G (XT2575-4). Seeded; tune during bring-up.
+
+@@ -323,3 +323,3 @@ ro.camera.disableJpegR=true
+ ro.config.lgsi.cpuinfo=Mediatek Dimensity 6300
+-ro.config.lgsi.hw.version=TB336ZU
++ro.config.lgsi.hw.version=XT2575-4
+ ro.config.zuk.cpuinfo=Mediatek Dimensity 6300
+@@ -399,8 +399,3 @@ ro.vendor.config.lgsi.device.nettype=lte
+ ro.vendor.config.lgsi.device.type=pad
+-ro.vendor.config.lgsi.en.market_name=Lenovo Idea Tab
+-ro.vendor.config.lgsi.hw.version=TB336ZU
+-ro.vendor.config.lgsi.market_name=Lenovo Idea Tab
+-ro.vendor.config.lgsi.market_name_cml=Lenovo Tab K11 Gen 2
+-ro.vendor.config.lgsi.market_name_cml_paper_like=Lenovo Tab K11 Gen 2
+-ro.vendor.config.lgsi.market_name_cus_paper_like=Lenovo Idea Tab
++ro.vendor.config.lgsi.hw.version=XT2575-4
+ ro.vendor.config.lgsi.olympia_kb.name=Lenovo Wireless KB
+@@ -409,3 +404,2 @@
+ ro.vendor.config.lgsi.olympia_kb.name.row=Lenovo Multi-Device Wireless Keyboard
+-ro.vendor.config.lgsi.ota.model=LenovoTB336ZU_ROW
+ ro.vendor.config.lgsi.pen.bluetooth_key.support=1
