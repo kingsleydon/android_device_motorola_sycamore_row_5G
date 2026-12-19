@@ -2,16 +2,53 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate the device-specific invariants of an XT2575-4 target-files package."""
 import argparse
+import re
+import shutil
 import stat
+import subprocess
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def check_defaults(archive, aapt2):
+    with TemporaryDirectory() as directory:
+        apk = Path(directory) / 'SettingsProvider.apk'
+        apk.write_bytes(archive.read('SYSTEM/priv-app/SettingsProvider/SettingsProvider.apk'))
+        resources = subprocess.check_output([aapt2, 'dump', 'resources', apk], text=True)
+    for name, value in [('bool/def_accelerometer_rotation', 'true'),
+                        ('integer/def_user_rotation', '1'),
+                        ('bool/def_screen_brightness_automatic_mode', 'true')]:
+        pattern = rf' resource 0x[0-9a-f]+ {name}\s+\(\) {value}$'
+        require(re.search(pattern, resources, re.MULTILINE), f'Expected {name} = {value}')
+
+
+def check_avb(archive, key, avbtool):
+    parts = archive.read('META/ab_partitions.txt').decode().splitlines()
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        for part in parts:
+            image = f'{part}.img'
+            with archive.open(f'IMAGES/{image}') as source, (root / image).open('wb') as output:
+                shutil.copyfileobj(source, output)
+        public_key = root / 'avb.bin'
+        subprocess.run([avbtool, 'extract_public_key', '--key', key, '--output', public_key], check=True)
+        command = [avbtool, 'verify_image', '--image', root / 'vbmeta.img', '--key', key,
+                   '--follow_chain_partitions']
+        for part, location in [('boot', 3), ('vbmeta_system', 2), ('vbmeta_vendor', 4)]:
+            command.extend(['--expected_chain_partition', f'{part}:{location}:{public_key}'])
+        result = subprocess.check_output(command, text=True)
+    verified = set(re.findall(r'^(\w+): Successfully verified sha256 hash(?:tree)? ', result, re.MULTILINE))
+    expected = {part for part in parts if not part.startswith('vbmeta')}
+    require(verified == expected, f'Unexpected AVB SHA-256 coverage: {sorted(verified ^ expected)}')
+    print(result.rstrip())
 
 
 def check(archive):
@@ -64,6 +101,10 @@ def check(archive):
                        ('SYSTEM/build.prop', 'ro.control_privapp_permissions=enforce'),
                        ('SYSTEM_EXT/etc/build.prop', 'ro.adb.secure=1')]:
         require(prop in archive.read(path).decode().splitlines(), f'Missing {prop}')
+    supplicant = archive.read('VENDOR/etc/wifi/wpa_supplicant.conf')
+    require(sha256(supplicant).hexdigest() ==
+            '51ccec28eda1bd90e810557d0ebbc72b89ef38631f690a7c9eb89bfccc3c42fc',
+            'Expected the stock MediaTek supplicant configuration')
     wifi = archive.read('VENDOR/firmware/wifi.cfg').decode().splitlines()
     require([line.split() for line in wifi if line.strip().startswith('BaMissTimeoutMs')]
             == [['BaMissTimeoutMs', '50']], 'Wi-Fi RX reorder timeout')
@@ -98,8 +139,16 @@ def check(archive):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target_files', type=Path)
-    with ZipFile(parser.parse_args().target_files) as archive:
+    parser.add_argument('--aapt2', default='out/host/linux-x86/bin/aapt2',
+                        help='Path to the Android resource inspection tool')
+    parser.add_argument('--avb-key', type=Path, help='Verify the AVB chain against this trusted PEM key')
+    parser.add_argument('--avbtool', default='out/host/linux-x86/bin/avbtool')
+    args = parser.parse_args()
+    with ZipFile(args.target_files) as archive:
+        check_defaults(archive, args.aapt2)
         check(archive)
+        if args.avb_key:
+            check_avb(archive, args.avb_key, args.avbtool)
         tags = [s for s in archive.read('SYSTEM/build.prop').decode().splitlines()
                 if s.startswith('ro.build.tags=')]
     print('XT2575-4 base package checks passed', *tags)

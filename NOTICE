@@ -13,8 +13,10 @@ partition and AVB settings, vendor extraction, Wi-Fi, power and tablet resources
 LineageOS Project and Android Open Source Project contributors
 https://github.com/LineageOS/android_vendor_lineage/tree/be774b63454706df377dffaeaa2f55a06a4ecb72
 https://github.com/LineageOS/android/tree/8f999e214b9134cad51f34ff78ac62cb9c1db8a1
-The manifest captures specific source revisions. The common product patch
-omits the network updater. Permission declarations retain AOSP notices.
+https://github.com/LineageOS/android_hardware_mediatek/tree/0a6191dc16cb1c7238de0c004c85fae339e2ad8f
+The manifest captures specific source revisions. The product patches select
+Motorola's Wi-Fi configuration and omit the network updater for this target.
+Permission declarations retain AOSP notices.
 
 External dependencies, fetched or extracted separately
 

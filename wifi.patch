@@ -1,0 +1,12 @@
+--- a/wlan/config/Android.bp
++++ b/wlan/config/Android.bp
+@@ -6,5 +6,8 @@
+ prebuilt_etc {
+     name: "wpa_supplicant.conf",
+-    src: "wpa_supplicant.conf",
++    src: select(soong_config_variable("xt2575", "stock_wifi"), {
++        true: "xt2575.conf",
++        default: "wpa_supplicant.conf",
++    }),
+     relative_install_path: "wifi",
+     vendor: true,

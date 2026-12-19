@@ -1,16 +1,20 @@
 --- a/config/common.mk
 +++ b/config/common.mk
-@@ -151,12 +151,7 @@
+@@ -151,12 +151,14 @@
      LineageSetupWizard
  endif
 
++PRODUCT_PACKAGES += LineageSettingsProvider
++
++ifneq ($(TARGET_PRODUCT),lineage_sycamore_row_5G)
 -PRODUCT_PACKAGES += \
 -    LineageSettingsProvider \
 -    Updater
--
--PRODUCT_COPY_FILES += \
--    vendor/lineage/prebuilt/common/etc/init/init.lineage-updater.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.lineage-updater.rc
-+PRODUCT_PACKAGES += LineageSettingsProvider
++PRODUCT_PACKAGES += Updater
+
+ PRODUCT_COPY_FILES += \
+     vendor/lineage/prebuilt/common/etc/init/init.lineage-updater.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.lineage-updater.rc
++endif
 
  # Config
  PRODUCT_PACKAGES += \

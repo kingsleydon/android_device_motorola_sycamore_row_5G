@@ -6,13 +6,13 @@ pad=$(cd "$(dirname "$0")" && pwd)
 stock=$(cd "${1:?Usage: prepare.sh STOCK_DIRECTORY}" && pwd)
 tree=device/lenovo/sycamore_row_5G
 vendor=vendor/lenovo/sycamore_row_5G
-wifi=hardware/mediatek/wlan/config/wpa_supplicant.conf
+wifi=hardware/mediatek/wlan/config/xt2575.conf
 key=vendor/lineage-priv/keys/avb.pem
 
 [[ -f build/envsetup.sh && -d tools/extract-utils ]] || { echo 'Expected Android source root' >&2; exit 1; }
 exec 9< .
 flock -n 9 || { echo 'Another preparation is in progress' >&2; exit 1; }
-for path in "$tree-kernel" "$vendor"; do
+for path in "$tree-kernel" "$vendor" "$wifi"; do
     if [[ -e "$path" || -L "$path" ]]; then
         echo "Already present: $path. Reuse the prepared checkout or start from a clean one." >&2
         exit 1
@@ -26,6 +26,7 @@ for project in "$tree" hardware/mediatek vendor/lineage; do
     fi
 done
 git -C "$tree" apply --check "$pad/xt2575-4.patch"
+git -C hardware/mediatek apply --check "$pad/wifi.patch"
 git -C vendor/lineage apply --check "$pad/offline-updates.patch"
 
 # extract-utils derives its output root from the library's physical location.
@@ -63,7 +64,6 @@ openssl rsa -in "$key" -passin pass: -noout -check >/dev/null
 mkdir -p "$(dirname "$vendor")"
 # All writes below are to previously checked clean paths. Restore them if
 # a later step fails, retaining the developer's AVB key for the next run.
-cp "$wifi" "$work/wifi.orig"
 rollback() {
     if [[ ! -d "$work/$vendor" && -d "$vendor" ]]; then
         mv -T "$vendor" "$work/$vendor"
@@ -71,7 +71,10 @@ rollback() {
     if [[ ! -d "$work/dump/kernel" && -d "$tree-kernel" ]]; then
         mv -T "$tree-kernel" "$work/dump/kernel"
     fi
-    cp "$work/wifi.orig" "$wifi"
+    if [[ -f "$work/wifi-applied" ]]; then
+        rm -f -- "$wifi"
+        git -C hardware/mediatek apply -R "$pad/wifi.patch"
+    fi
     if [[ -f "$work/updater-applied" ]]; then
         git -C vendor/lineage apply -R "$pad/offline-updates.patch"
     fi
@@ -81,6 +84,8 @@ git -C "$tree" apply "$pad/xt2575-4.patch"
 trap 'set +e; rollback; rm -rf -- "$work"' EXIT
 git -C vendor/lineage apply "$pad/offline-updates.patch"
 touch "$work/updater-applied"
+git -C hardware/mediatek apply "$pad/wifi.patch"
+touch "$work/wifi-applied"
 cp "$work/dump/vendor/etc/wifi/wpa_supplicant.conf" "$wifi"
 mv -T "$work/dump/kernel" "$tree-kernel"
 mv -T "$work/$vendor" "$vendor"
