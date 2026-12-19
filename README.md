@@ -16,7 +16,7 @@ The Lenovo reference tablet shares this codename but uses a different partition 
 
 This source preview documents a manual upgrade from an earlier build. A clean install from stock remains untested.
 
-1. **Bootloader.** Back up your data before unlocking. The test device used Val Protocol by Maikyxd and Matt Cabrices. The original device reference is Mattcabrices’ XT2575-4 bootloader unlock guide on GitHub.
+1. **Bootloader.** Back up your data before unlocking. The test device used Val Protocol by Maikyxd and Matt Cabrices. [XT2575-4 bootloader unlock guide](https://github.com/Mattcabrices/moto-pad-2026-xt2575-4-unlock)
 2. **Prepare.** Use the `IMAGES/` directory from one verified, signed XT2575-4 target-files package. Save the previous images. Run `adb reboot fastboot`. Check that `fastboot getvar is-userspace` returns `yes` and `fastboot getvar snapshot-update-status` returns `none`. Record `fastboot getvar current-slot`. Stop on any error or unexpected result.
 3. **Flash.** Use `fastboot flash <partition> <partition>.img` for each entry below, for example `fastboot flash system system.img`. Fastboot selects the current slot by default. [Android A/B reference](https://source.android.com/docs/core/ota/ab/ab_implement)
    - In fastbootd, flash `system`, `system_ext`, `product`, `vendor`, `odm_dlkm`, `system_dlkm` and `vendor_dlkm`.
