@@ -225,8 +225,30 @@ def check_base(archive):
     check_layout(archive)
 
 
+def check_provenance(archive):
+    def revisions(root):
+        return sorted((p.get('path', p.attrib['name']), p.attrib['name'], p.attrib['revision'])
+                      for p in root.findall('project'))
+
+    pinned = ET.parse(Path(__file__).with_name('manifest.xml'))
+    embedded = ET.fromstring(archive.read('PRODUCT/etc/build-manifest.xml'))
+    require(revisions(embedded) == revisions(pinned), 'Stale or unexpected build manifest')
+
+    props = archive.read('SYSTEM/build.prop').decode().splitlines()
+    fingerprints = [line.partition('=')[2] for line in props if line.startswith('ro.build.fingerprint=')]
+    require(len(fingerprints) == 1 and fingerprints[0], 'Expected a single system fingerprint')
+    misc = archive.read('META/misc_info.txt').decode()
+    fields = re.findall(r'com\.android\.build\.(\w+)\.fingerprint:(\S+)', misc)
+    parts = archive.read('META/ab_partitions.txt').decode().split()
+    for part in parts:
+        if not part.startswith('vbmeta'):
+            require([value for name, value in fields if name == part] == fingerprints,
+                    f'Missing or stale AVB fingerprint for {part}')
+
+
 def check(archive):
     check_base(archive)
+    check_provenance(archive)
     check_hardware(archive)
     audio = archive.read('VENDOR/etc/init/android.hardware.audio.service.sycamore.rc').decode()
     require('on post-fs-data\n    mkdir /data/vendor/audiohal 0771 system audio\n' in audio,

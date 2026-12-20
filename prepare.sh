@@ -36,7 +36,8 @@ done
 git -C "$tree" apply --check "$pad/xt2575-4.patch"
 git -C frameworks/native apply --check "$pad/power.patch"
 git -C hardware/mediatek apply --check "$pad/wifi.patch"
-git -C vendor/lineage apply --check "$pad/offline-updates.patch"
+lineage_patches=("$pad/offline-updates.patch" "$pad/bootanimation.patch")
+git -C vendor/lineage apply --check "${lineage_patches[@]}"
 
 # extract-utils derives its output root from the library's physical location.
 # Stage it separately so a failed extraction cannot leave a partial vendor tree.
@@ -89,15 +90,15 @@ rollback() {
         rm -f -- "$wifi"
         git -C hardware/mediatek apply -R "$pad/wifi.patch"
     fi
-    if [[ -f "$work/updater-applied" ]]; then
-        git -C vendor/lineage apply -R "$pad/offline-updates.patch"
+    if [[ -f "$work/lineage-applied" ]]; then
+        git -C vendor/lineage apply -R "${lineage_patches[@]}"
     fi
     git -C "$tree" apply -R "$pad/xt2575-4.patch"
 }
 git -C "$tree" apply "$pad/xt2575-4.patch"
 trap 'set +e; rollback; rm -rf -- "$work"' EXIT
-git -C vendor/lineage apply "$pad/offline-updates.patch"
-touch "$work/updater-applied"
+git -C vendor/lineage apply "${lineage_patches[@]}"
+touch "$work/lineage-applied"
 git -C hardware/mediatek apply "$pad/wifi.patch"
 touch "$work/wifi-applied"
 git -C frameworks/native apply "$pad/power.patch"

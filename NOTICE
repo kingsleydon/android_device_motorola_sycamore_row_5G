@@ -16,6 +16,7 @@ https://github.com/LineageOS/android/tree/8f999e214b9134cad51f34ff78ac62cb9c1db8
 https://github.com/LineageOS/android_hardware_mediatek/tree/0a6191dc16cb1c7238de0c004c85fae339e2ad8f
 The manifest captures specific source revisions. The product patches select
 Motorola's Wi-Fi configuration and omit the network updater for this target.
+The boot animation patch omits date and time metadata from generated PNGs.
 Permission declarations retain AOSP notices.
 
 USB-C hard-reset callback fix and module build script, GPL-2.0 (see COPYING)

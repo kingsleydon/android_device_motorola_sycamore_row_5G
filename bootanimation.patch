@@ -1,0 +1,9 @@
+--- a/bootanimation/gen-bootanimation.sh
++++ b/bootanimation/gen-bootanimation.sh
+@@ -49,5 +49,5 @@
+ RESOLUTION="$IMAGEWIDTH"x"$IMAGEHEIGHT";
+
+-$PARAM_MOGRIFY -resize $RESOLUTION -colors 256 $INTERMEDIATES/*/*.png;
++$PARAM_MOGRIFY -define png:exclude-chunk=date,time -resize $RESOLUTION -colors 256 $INTERMEDIATES/*/*.png;
+
+ echo "$IMAGESCALEWIDTH $IMAGESCALEHEIGHT 60" > $INTERMEDIATES/desc.txt;

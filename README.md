@@ -36,7 +36,11 @@ check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --ser
 
 ## Validation
 
-Incremental Android 17 userdebug build 1797746008 passed the target-files checks, including the compiled rotation defaults, stock Wi-Fi configuration, 24 calibration files, the rebuilt WUSB3812 driver and AVB verification across 14 images. All 4,009 distinct imports across 396 modules resolved against the GKI and vendor exports. VINTF reported COMPATIBLE. The build uses a locally built GKI kernel. The release-signed package passed VINTF and AVB checks. The recovery fragment in vendor_boot matched the recovery binaries, mount table and OTA certificate bundle. Offline replay of both the full OTA and the incremental OTA from build 1797715794 reproduced all 14 signed images byte for byte. A full build from an empty output directory and on-device validation of this revision are pending. The USB upgrade checks have been exercised with simulated fastboot responses.
+Android 17 userdebug build 1797746008 completed from an empty Android output directory using a separately compiled GKI and WUSB3812 driver. The build resumed after restoring the device checkout’s Git metadata in the build container. All 1,246 project revisions matched the pinned manifest. The test-signed package passed VINTF, AVB verification across 14 images and checks for rotation defaults, stock Wi-Fi settings, 24 calibration files and the USB-C driver. All 4,009 distinct imports across 396 modules resolved against the GKI and vendor exports.
+
+The earlier incremental package for the same build number contained a stale device revision and AVB fingerprint. The target checker now rejects both conditions. The earlier release signature and offline OTA tests cover only that superseded package.
+
+After removing PNG timestamps, two independent animation builds and the integrated build produced the same animation archive. The integrated package passed VINTF and the target checks again. Only product and vbmeta changed among the 14 images compared with the clean build before the animation patch. Release signing, recovery and on-device upgrade testing of the corrected build are pending. USB preflight tests used simulated fastboot responses.
 
 Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot, charging, 5 GHz Wi-Fi reconnection and Bluetooth startup. Single-frame tests used hardware decoding for AVC, HEVC, VP9, H.263 and MPEG-4 Part 2, and software decoding for VP8 and AV1.
 
