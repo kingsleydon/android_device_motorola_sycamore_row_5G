@@ -14,18 +14,29 @@ The Lenovo reference tablet shares this codename but uses a different partition 
 
 ## Installation notes
 
-This source preview covers manual upgrades between builds signed with the same keys. A clean install from stock remains untested.
+This source preview covers read-only checks for manual upgrades between signed builds on slot A. Clean installation from stock and recovery after an interrupted write remain untested. Slot A may be the only bootable copy.
 
 1. **Bootloader.** Back up your data before unlocking. The test device used Val Protocol by Maikyxd and Matt Cabrices. [XT2575-4 bootloader unlock guide](https://github.com/Mattcabrices/moto-pad-2026-xt2575-4-unlock)
-2. **Prepare.** Use the `IMAGES/` directory from one verified, signed XT2575-4 target-files package. Back up user data and save the previous images. Run `adb reboot fastboot`. Check that `fastboot getvar is-userspace` returns `yes` and `fastboot getvar snapshot-update-status` returns `none`. Record `fastboot getvar current-slot`. Stop on any error or unexpected result.
-3. **Flash.** Use `fastboot flash <partition> <partition>.img` for each entry below, for example `fastboot flash system system.img`. Fastboot selects the current slot by default. [Android A/B reference](https://source.android.com/docs/core/ota/ab/ab_implement)
-   - In fastbootd, flash `system`, `system_ext`, `product`, `vendor`, `odm_dlkm`, `system_dlkm` and `vendor_dlkm`.
-   - Run `fastboot reboot bootloader` and confirm the same current slot. Flash `boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta_system`, `vbmeta_vendor` and `vbmeta`. Keep the bootloader unlocked. Run `fastboot reboot` and verify Android starts.
-4. **Optional root.** Save the original `init_boot.img`. Follow the [KernelSU 3.3.2 installation guide](https://github.com/tiann/KernelSU/blob/v3.3.2/website/docs/guide/installation.md) to patch that build's `init_boot.img` using **Select a file** in LKM mode on the tablet. Copy the result back to the host as `patched.img`. In bootloader fastboot, confirm the current slot matches the running build, run `fastboot flash init_boot patched.img`, then `fastboot reboot`. Verify LKM status in the manager. To undo the change, flash the saved image to `init_boot`.
+2. **Prepare.** Back up your data and retain the original images. Use the two complete target-files archives from your own release process. Confirm the APK and APEX signing inventory, verify both archives against your release checksums and run the [build checks](BUILDING.md). Set `previous` and `target` to the two archive paths, `key` to the trusted AVB PEM path and `serial` to the USB serial reported by `adb devices`. Stop on any failed check or change of device.
+3. **Check Android.** Run the first command below from the Android checkout with the primary system running. This checks the running build against the previous AVB digest, compares the OTA trust sets and verifies both AVB chains against your trusted key. A running or pending DSU, a development build, a mismatched model, slot B or a timestamp downgrade stops the check.
+
+~~~bash
+check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --serial "$serial" --avb-key "$key")
+"${check[@]}"
+~~~
+
+4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, the 8 MiB init_boot_a layout, the expected super size and matching logical partition sizes. An unsupported query or a resize requires separate review.
+
+~~~bash
+"${check[@]}" --fastbootd
+~~~
+
+5. **Manual upgrade.** Use only the verified target's raw images. Review the changed partitions before writing. In fastbootd, the logical names are `system_a`, `system_ext_a`, `product_a`, `vendor_a`, `odm_dlkm_a`, `system_dlkm_a` and `vendor_dlkm_a`. The command form is `fastboot -s "$serial" flash system_a IMAGES/system.img`. For physical images run `fastboot -s "$serial" reboot bootloader` and verify `is-userspace=no` and `current-slot=a` with getvar again. Physical names are `boot_a`, `init_boot_a`, `vendor_boot_a`, `dtbo_a`, `vbmeta_system_a`, `vbmeta_vendor_a` and finally `vbmeta_a`. Keep the bootloader unlocked. After every required write succeeds, reboot and compare `ro.boot.vbmeta.digest` with the new archive's `META/vbmeta_digest.txt`. [Android A/B reference](https://source.android.com/docs/core/ota/ab/ab_implement)
+6. **Optional root.** Save the original `init_boot.img`. Follow the [KernelSU 3.3.2 installation guide](https://github.com/tiann/KernelSU/blob/v3.3.2/website/docs/guide/installation.md) to patch that build's image using **Select a file** in LKM mode. In bootloader fastboot confirm slot A and an 8 MiB init_boot_a partition. Run `fastboot -s "$serial" flash init_boot_a patched.img` and reboot. Verify LKM status in the manager. Restore the saved image to `init_boot_a` before upgrading.
 
 ## Validation
 
-An incremental Android 17 userdebug build passed the target-files checks, including the compiled rotation defaults, stock Wi-Fi configuration and AVB verification across 14 images. VINTF reported COMPATIBLE. The build uses test keys and a locally built GKI kernel. A full build from an empty output directory and on-device validation of this revision are pending.
+Incremental Android 17 userdebug build 1797746008 passed the target-files checks, including the compiled rotation defaults, stock Wi-Fi configuration, 24 calibration files, the rebuilt WUSB3812 driver and AVB verification across 14 images. All 4,009 distinct imports across 396 modules resolved against the GKI and vendor exports. VINTF reported COMPATIBLE. The build uses test keys and a locally built GKI kernel. A full build from an empty output directory and on-device validation of this revision are pending. The USB upgrade checks have been exercised with simulated fastboot responses.
 
 Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot, charging, 5 GHz Wi-Fi reconnection and Bluetooth startup. Single-frame tests used hardware decoding for AVC, HEVC, VP9, H.263 and MPEG-4 Part 2, and software decoding for VP8 and AV1.
 

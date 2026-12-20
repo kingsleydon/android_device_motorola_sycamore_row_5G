@@ -4,6 +4,7 @@
 import argparse
 import re
 import shutil
+import ssl
 import stat
 import subprocess
 import xml.etree.ElementTree as ET
@@ -12,6 +13,9 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
+
+
+LOGICAL = {'odm_dlkm', 'product', 'system', 'system_dlkm', 'system_ext', 'vendor', 'vendor_dlkm'}
 
 
 def require(condition, message):
@@ -46,13 +50,96 @@ def check_avb(archive, key, avbtool):
         for part, location in [('boot', 3), ('vbmeta_system', 2), ('vbmeta_vendor', 4)]:
             command.extend(['--expected_chain_partition', f'{part}:{location}:{public_key}'])
         result = subprocess.check_output(command, text=True)
+        digest = subprocess.check_output(
+            [avbtool, 'calculate_vbmeta_digest', '--image', root / 'vbmeta.img',
+             '--hash_algorithm', 'sha256'], text=True).strip()
+        require(digest == archive.read('META/vbmeta_digest.txt').decode().strip(),
+                'AVB digest does not match the image chain')
     verified = set(re.findall(r'^(\w+): Successfully verified sha256 hash(?:tree)? ', result, re.MULTILINE))
     expected = {part for part in parts if not part.startswith('vbmeta')}
     require(verified == expected, f'Unexpected AVB SHA-256 coverage: {sorted(verified ^ expected)}')
     print(result.rstrip())
+    return digest
+
+
+def ota_keys(data):
+    with ZipFile(BytesIO(data)) as bundle:
+        keys = {ssl.PEM_cert_to_DER_cert(bundle.read(name).decode())
+                for name in bundle.namelist() if name.endswith('.pem')}
+    require(keys, 'Missing OTA certificates')
+    return keys
+
+
+def release_time(archive):
+    props = dict(line.split('=', 1) for line in archive.read('SYSTEM/build.prop').decode().splitlines()
+                 if '=' in line and not line.startswith('#'))
+    require(props['ro.build.tags'] == 'release-keys', 'Expected a release-signed build')
+    return int(props['ro.build.date.utc'])
+
+
+def check_android(serial, source_digest, source_time, trusted):
+    adb = ['adb', '-s', serial]
+
+    def shell(*args):
+        return subprocess.check_output(adb + ['shell', *args], text=True, timeout=15).strip()
+
+    status = shell('gsi_tool', 'status').splitlines()
+    require(status in (['normal'], ['installed', 'disabled']), 'Running, pending or unknown DSU state')
+    for name, expected in [('ro.product.vendor.model', 'XT2575-4'), ('ro.boot.slot_suffix', '_a'),
+                           ('sys.boot_completed', '1'), ('ro.boot.veritymode', 'enforcing'),
+                           ('ro.boot.vbmeta.digest', source_digest), ('ro.build.date.utc', str(source_time))]:
+        require(shell('getprop', name) == expected, f'Unexpected {name}')
+    installed = subprocess.check_output(adb + ['exec-out', 'cat', '/system/etc/security/otacerts.zip'],
+                                        timeout=15)
+    require(ota_keys(installed) == trusted, 'Installed OTA certificates differ')
+
+
+def check_fastbootd(serial, archive):
+    def variable(key):
+        output = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key],
+                                         stderr=subprocess.STDOUT, text=True, timeout=15)
+        values = re.findall(rf'^{re.escape(key)}:\s*(\S+)', output, re.MULTILINE)
+        require(len(values) == 1, f'Cannot verify {key}')
+        return values[0]
+
+    require(variable('is-userspace') == 'yes', 'Expected fastbootd')
+    require(variable('current-slot') == 'a', 'Expected slot A')
+    require(variable('snapshot-update-status') == 'none', 'Pending snapshots')
+    require(int(variable('partition-size:super'), 0) == 11811160064, 'Unexpected super layout')
+    require(int(variable('partition-size:init_boot_a'), 0) == 8388608, 'Unexpected init_boot_a layout')
+    for part in archive.read('META/ab_partitions.txt').decode().split():
+        capacity = int(variable(f'partition-size:{part}_a'), 0)
+        name = f'IMAGES/{part}.img'
+        with archive.open(name) as image:
+            require(image.read(4) != bytes.fromhex('3aff26ed'), f'Expected raw image for {part}')
+        size = archive.getinfo(name).file_size
+        require(0 < size <= capacity, f'Insufficient space for {part}_a')
+        if part in LOGICAL:
+            require(size == capacity, f'Partition resize requires separate review: {part}_a')
+
+
+def check_upgrade(args, target):
+    with ZipFile(args.upgrade_from) as source:
+        check_base(source)
+        source_time = release_time(source)
+        require(release_time(target) > source_time, 'Expected a newer build')
+        digest = check_avb(source, args.avb_key, args.avbtool)
+        trusted = ota_keys(source.read('SYSTEM/etc/security/otacerts.zip'))
+        for archive in (source, target):
+            for path in ('SYSTEM/etc/security/otacerts.zip',
+                         'VENDOR_BOOT/RAMDISK_FRAGMENTS/recovery/RAMDISK/system/etc/security/otacerts.zip'):
+                require(ota_keys(archive.read(path)) == trusted, f'Changed OTA trust in {path}')
+    if args.fastbootd:
+        check_fastbootd(args.serial, target)
+    else:
+        check_android(args.serial, digest, source_time, trusted)
 
 
 def check_hardware(archive):
+    driver = archive.read('VENDOR_BOOT/RAMDISK/lib/modules/tcpc_wusb3812.ko')
+    require(driver and sha256(driver).hexdigest() !=
+            '35ba69e2d23a2319fa34411c4cf9bd1805aa333e29446aafd79aecc70c933f0e',
+            'Stock WUSB3812 driver has a self-wait in hard-reset work. See BUILDING.md')
     checksums = Path(__file__).with_name('calibration.sha256')
     for line in checksums.read_text().splitlines():
         digest, name = line.split(maxsplit=1)
@@ -77,7 +164,7 @@ def check_hardware(archive):
                     for hal in manifest.findall('hal')), f'Missing {interface} factory')
 
 
-def check(archive):
+def check_base(archive):
     files = archive.namelist()
     require(len(files) == len(set(files)), 'Duplicate ZIP entries')
     for suffix in ('/Contacts.apk', '/Dialer.apk',
@@ -127,6 +214,11 @@ def check(archive):
                        ('SYSTEM/build.prop', 'ro.control_privapp_permissions=enforce'),
                        ('SYSTEM_EXT/etc/build.prop', 'ro.adb.secure=1')]:
         require(prop in archive.read(path).decode().splitlines(), f'Missing {prop}')
+    check_layout(archive)
+
+
+def check(archive):
+    check_base(archive)
     check_hardware(archive)
     audio = archive.read('VENDOR/etc/init/android.hardware.audio.service.sycamore.rc').decode()
     require('on post-fs-data\n    mkdir /data/vendor/audiohal 0771 system audio\n' in audio,
@@ -150,12 +242,15 @@ def check(archive):
             'Missing Wi-Fi supplicant UID/GID transition permissions')
     for node in (b'3-006b/power_supply/charger/', b'7-0020/tcpc/type_c_port0/wakeup'):
         require(node in policy, f'Missing charger label {node}')
+
+
+def check_layout(archive):
     parts = archive.read('META/ab_partitions.txt').decode().splitlines()
-    expected = {
-        'boot', 'dtbo', 'init_boot', 'odm_dlkm', 'product', 'system', 'system_dlkm',
-        'system_ext', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'vendor', 'vendor_boot', 'vendor_dlkm',
-    }
+    expected = LOGICAL | {'boot', 'dtbo', 'init_boot', 'vbmeta', 'vbmeta_system', 'vbmeta_vendor', 'vendor_boot'}
     require(sorted(parts) == sorted(expected), f'Unexpected A/B partitions: {parts}')
+    layout = archive.read('META/dynamic_partitions_info.txt').decode().splitlines()
+    lists = [s.split('=', 1)[1].split() for s in layout if s.startswith('dynamic_partition_list=')]
+    require(len(lists) == 1 and sorted(lists[0]) == sorted(LOGICAL), 'Unexpected dynamic partitions')
     misc = archive.read('META/misc_info.txt').decode().splitlines()
     for setting in ('avb_enable=true', 'ab_update=true', 'virtual_ab=true',
                     'super_partition_size=11811160064', 'init_boot_size=8388608'):
@@ -175,12 +270,24 @@ if __name__ == '__main__':
                         help='Path to the Android resource inspection tool')
     parser.add_argument('--avb-key', type=Path, help='Verify the AVB chain against this trusted PEM key')
     parser.add_argument('--avbtool', default='out/host/linux-x86/bin/avbtool')
+    parser.add_argument('--typec-module', type=Path, help='Compare the packaged USB-C driver with the checked build')
+    parser.add_argument('--upgrade-from', type=Path, help='Signed target-files of the running release')
+    parser.add_argument('--serial', help='USB serial for a read-only upgrade check')
+    parser.add_argument('--fastbootd', action='store_true', help='Check partition sizes in fastbootd')
     args = parser.parse_args()
+    if args.upgrade_from or args.serial is not None or args.fastbootd:
+        if not (args.upgrade_from and args.serial and args.avb_key):
+            parser.error('Upgrade checks require --upgrade-from, --serial and --avb-key')
     with ZipFile(args.target_files) as archive:
         check_defaults(archive, args.aapt2)
         check(archive)
+        if args.typec_module:
+            driver = archive.read('VENDOR_BOOT/RAMDISK/lib/modules/tcpc_wusb3812.ko')
+            require(driver == args.typec_module.read_bytes(), 'USB-C driver differs from the checked build')
         if args.avb_key:
             check_avb(archive, args.avb_key, args.avbtool)
+        if args.upgrade_from:
+            check_upgrade(args, archive)
         tags = [s for s in archive.read('SYSTEM/build.prop').decode().splitlines()
                 if s.startswith('ro.build.tags=')]
     print('XT2575-4 base package checks passed', *tags)

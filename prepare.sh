@@ -8,6 +8,14 @@ tree=device/lenovo/sycamore_row_5G
 vendor=vendor/lenovo/sycamore_row_5G
 wifi=hardware/mediatek/wlan/config/xt2575.conf
 key=vendor/lineage-priv/keys/avb.pem
+if [[ $# -gt 2 || ( $# -eq 2 && $2 != --new-development-key ) ]]; then
+    echo 'Usage: prepare.sh STOCK_DIRECTORY [--new-development-key]' >&2
+    exit 1
+fi
+if [[ ! -f "$key" && ${2:-} != --new-development-key ]]; then
+    echo "Restore $key or explicitly request --new-development-key for a fresh development build" >&2
+    exit 1
+fi
 
 [[ -f build/envsetup.sh && -d tools/extract-utils ]] || { echo 'Expected Android source root' >&2; exit 1; }
 exec 9< .
@@ -62,6 +70,8 @@ if [[ ! -e "$key" && ! -L "$key" ]]; then
     mv -n "$work/avb.pem" "$key"
 fi
 openssl rsa -in "$key" -passin pass: -noout -check >/dev/null
+echo 'AVB public key SHA-256 (DER SubjectPublicKeyInfo)'
+openssl pkey -in "$key" -passin pass: -pubout -outform DER | sha256sum
 mkdir -p "$(dirname "$vendor")"
 # All writes below are to previously checked clean paths. Restore them if
 # a later step fails, retaining the developer's AVB key for the next run.

@@ -1,0 +1,5 @@
+--- a/drivers/misc/mediatek/typec/tcpc/tcpc_wusb3812.c
++++ b/drivers/misc/mediatek/typec/tcpc/tcpc_wusb3812.c
+@@ -1340 +1340 @@
+-	cancel_delayed_work_sync(&chip->hreset_dwork);
++	/* This work is one-shot. Waiting for it here would wait for ourselves. */

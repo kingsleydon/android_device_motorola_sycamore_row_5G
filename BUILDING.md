@@ -2,11 +2,13 @@
 
 ## Prerequisites
 
-Use a Linux x86-64 LineageOS build host with Git LFS, Repo (tested with v2.75), Python 3.12, GNU coreutils, util-linux, tar, cpio, lz4, erofs-utils, kmod and OpenSSL 3. Allow extra memory for full kernel LTO. The reference build linked the kernel separately under memory pressure. Use a case-sensitive filesystem and absolute paths without spaces. [Android build environment](https://source.android.com/docs/setup/start/requirements)
+Use a Linux x86-64 LineageOS build host with Git LFS, Repo (tested with v2.75), Python 3.12, GNU coreutils, util-linux, tar, cpio, lz4, erofs-utils, kmod, patch and OpenSSL 3. Allow extra memory for full kernel LTO. The reference build linked the kernel separately under memory pressure. Use a case-sensitive filesystem and absolute paths without spaces. [Android build environment](https://source.android.com/docs/setup/start/requirements)
 
 Keep four **raw** images from your own stock backup together in a directory outside the checkout. The required files are dtbo_a.img, vendor_boot_a.img, vendor_dlkm_a.img and vendor_a.img. Extraction offsets only apply to the hashes in [stock.sha256](stock.sha256).
 
-Run these commands in Bash from the root of the source kit. Set STOCK to your backup directory and use an empty checkout. Stop on the first error.
+Run these commands in Bash from the root of the source kit. Set STOCK to your backup directory and use an empty checkout. Set SOURCE_DATE_EPOCH once per revision, for example `export SOURCE_DATE_EPOCH=1797746008` for the reference rebuild. Use a later timestamp for an upgrade. Stop on the first error.
+
+For the USB-C fix, set VENDOR_KERNEL to the absolute path of the [reference kernel-5.15 directory](https://github.com/BobTheBlinker/android_kernel_motorola_mt6835/tree/0dda0bbb53edbe539105a849fb89d1ceecb39c43/kernel-5.15) at commit `0dda0bbb53edbe539105a849fb89d1ceecb39c43`. Keep that checkout outside the Android source tree. The stock WUSB3812 hard-reset callback waits synchronously for its own completion. The [driver patch](wusb3812.patch) removes that wait and keeps cancellation during driver removal.
 
 ## Sync and build
 
@@ -18,25 +20,43 @@ cd ~/android/xt2575-4
 repo init --standalone-manifest -u "file://$PAD/manifest.xml" --git-lfs
 repo sync -c -j4
 python3 "$PAD/check-sources.py"
-bash "$PAD/prepare.sh" "$STOCK"
-export BUILD_DATETIME="$(date -u +%s)"
+# First development checkout only. For an existing key, omit the flag.
+bash "$PAD/prepare.sh" "$STOCK" --new-development-key
+export BUILD_DATETIME="${SOURCE_DATE_EPOCH:?Set SOURCE_DATE_EPOCH to the release Unix timestamp}"
+export BUILD_HOSTNAME=xt2575-build BUILD_USERNAME=android
 export BUILD_NUMBER="$BUILD_DATETIME"
 source build/envsetup.sh
 lunch lineage_sycamore_row_5G-cp2a-userdebug
-m -j3 otatools-package target-files-package
 product=out/target/product/sycamore_row_5G
+m -j3 kernel
+inputs=device/lenovo/sycamore_row_5G-kernel
+ramdisk="$inputs/modules/vendor_ramdisk"
+usb="$PWD/out/xt2575-usb-$BUILD_NUMBER"
+mkdir -p "$usb"
+# Preserve the stock input for later revisions in this checkout.
+if [ ! -d out/xt2575-stock-ramdisk ]; then
+    cp -a "$ramdisk" out/xt2575-stock-ramdisk
+fi
+(
+    export PATH="$PWD/prebuilts/clang/host/linux-x86/clang-r596125/bin:$PWD/prebuilts/kernel-build-tools/linux-x86/bin:$PATH"
+    bash "$PAD/build-typec.sh" "$VENDOR_KERNEL" "$product/obj/KERNEL_OBJ" out/xt2575-stock-ramdisk "$usb/driver"
+)
+install -m644 "$usb/driver/tcpc_wusb3812.ko" "$ramdisk/tcpc_wusb3812.ko"
+m -j3 otatools-package target-files-package check_target_files_vintf checkvintf
 target="$product/obj/PACKAGING/target_files_intermediates/lineage_sycamore_row_5G-target_files.zip"
-python3 "$PAD/check-target.py" "$target" --avb-key vendor/lineage-priv/keys/avb.pem
+python3 "$PAD/check-target.py" "$target" --typec-module "$usb/driver/tcpc_wusb3812.ko" --avb-key vendor/lineage-priv/keys/avb.pem
 out/host/linux-x86/bin/check_target_files_vintf -v -p out/host/linux-x86 "$target"
 ~~~
 
 The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the four projects it modifies.
 
-Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies the four patches, selects the stock Wi-Fi configuration for this target and creates a local AVB key if needed. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch)
+Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies the four patches, selects the stock Wi-Fi configuration for this target and prints the AVB public key fingerprint. Restore the existing key at `vendor/lineage-priv/keys/avb.pem` before preparing a subsequent checkout. Only `--new-development-key` permits creation of a missing key. Compare the fingerprint with your previous record. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch)
+
+The USB-C build compares the imported symbol versions with the stock driver, checks both callbacks and verifies the stripped module against a tested reference after excluding its linker build ID. Keep the checked module for retries of the same release. The package check compares it byte for byte with the vendor ramdisk entry.
 
 The AVB check extracts 14 images into a temporary directory and verifies the signing key, chain locations and SHA-256 coverage. Allow 12 GiB of temporary disk space. Confirm that checkvintf reports COMPATIBLE. Its ZIP reader scans a subset of the archive and may log missing boot image properties.
 
-The development build reports test-keys. The AVB key alone does not sign APKs, APEXes or OTAs. A binary release needs its own signing inventory, verification of recovery trust and AVB chains, appropriate redistribution rights, and device testing. Full CTS and VTS qualification remains open. [Android release signing](https://source.android.com/docs/core/ota/sign_builds)
+The development build reports test-keys. LineageOS sets `PRODUCT_NOT_DEBUGGABLE_IN_USERDEBUG` in `vendor/lineage/config/common.mk`, so the checker expects `ro.debuggable=0`. The AVB key alone does not sign APKs, APEXes or OTAs. A binary release needs its own signing inventory, verification of recovery trust and AVB chains, appropriate redistribution rights, and device testing. Full CTS and VTS qualification remains open. [Android release signing](https://source.android.com/docs/core/ota/sign_builds)
 
 ## Kernel verification
 

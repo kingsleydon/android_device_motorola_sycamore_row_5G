@@ -1,6 +1,6 @@
 LineageOS for Motorola Moto Pad (XT2575-4)
 
-The original scripts, probe and configuration changes in this kit are
+Except for the USB-C files identified below, the original scripts, probe and configuration changes in this kit are
 provided under the Apache License, Version 2.0. The included patches
 retain upstream notices and modify the following works.
 
@@ -17,6 +17,12 @@ https://github.com/LineageOS/android_hardware_mediatek/tree/0a6191dc16cb1c7238de
 The manifest captures specific source revisions. The product patches select
 Motorola's Wi-Fi configuration and omit the network updater for this target.
 Permission declarations retain AOSP notices.
+
+USB-C hard-reset callback fix and module build script, GPL-2.0 (see COPYING)
+build-typec.sh and wusb3812.patch build a modified WUSB3812 driver from
+the Sycamore reference source, Copyright (c) 2023 Willsemi Inc.
+https://github.com/BobTheBlinker/android_kernel_motorola_mt6835/tree/0dda0bbb53edbe539105a849fb89d1ceecb39c43/kernel-5.15
+The patch removes a synchronous self-wait and preserves removal-time cancellation.
 
 External dependencies, fetched or extracted separately
 
