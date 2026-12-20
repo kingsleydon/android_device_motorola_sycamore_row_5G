@@ -1,0 +1,108 @@
+diff --git a/aidl/boot/BootControl.cpp b/aidl/boot/BootControl.cpp
+index 3dd5101..81548b6 100644
+--- a/aidl/boot/BootControl.cpp
++++ b/aidl/boot/BootControl.cpp
+@@ -115,5 +115,6 @@ ScopedAStatus BootControl::setActiveBootSlot(int32_t in_slot) {
+                 INVALID_SLOT, (std::string("Invalid slot ") + std::to_string(in_slot)).c_str());
+     }
+-    if (!impl_.SetActiveBootSlot(in_slot) || !brControl_.SetActiveBootSlot(in_slot)) {
++    const auto selectRegion = [this, in_slot]() { return brControl_.SetActiveBootSlot(in_slot); };
++    if (!impl_.SetActiveBootSlotWithRegion(in_slot, selectRegion)) {
+         return ScopedAStatus::fromServiceSpecificErrorWithMessage(COMMAND_FAILED,
+                                                                   "Operation failed");
+diff --git a/aidl/boot/ufs-bsg.cpp b/aidl/boot/ufs-bsg.cpp
+index 47ab279..39f2377 100644
+--- a/aidl/boot/ufs-bsg.cpp
++++ b/aidl/boot/ufs-bsg.cpp
+@@ -106,52 +106,52 @@ static void compose_ufs_bsg_query_req(struct ufs_bsg_request* req, __u8 func, __
+ }
+
+-static int ufs_query_attr(int fd, __u32 value, __u8 func, __u8 opcode, __u8 idn, __u8 index,
+-                          __u8 sel) {
+-    struct ufs_bsg_request req;
+-    memset(&req, 0, sizeof(req));
+-
+-    struct ufs_bsg_reply rsp;
+-    memset(&rsp, 0, sizeof(rsp));
+-
+-    enum bsg_ioctl_dir dir = BSG_IOCTL_DIR_FROM_DEV;
+-    int ret = 0;
+-
+-    if (opcode == QUERY_REQ_OP_WRITE_DESC || opcode == QUERY_REQ_OP_WRITE_ATTR)
+-        dir = BSG_IOCTL_DIR_TO_DEV;
+-
+-    req.upiu_req.qr.value = htobe32(value);
+-
+-    compose_ufs_bsg_query_req(&req, func, opcode, idn, index, sel, 0);
++static int boot_lun_query(int fd, bool write, __u32* value) {
++    struct ufs_bsg_request req = {};
++    struct ufs_bsg_reply rsp = {};
++    if (write) req.upiu_req.qr.value = htobe32(*value);
++    compose_ufs_bsg_query_req(&req, write ? QUERY_REQ_FUNC_STD_WRITE : QUERY_REQ_FUNC_STD_READ,
++                              write ? QUERY_REQ_OP_WRITE_ATTR : QUERY_REQ_OP_READ_ATTR,
++                              QUERY_ATTR_IDN_BOOT_LU_EN, 0, 0, 0);
++    int ret = ufs_bsg_ioctl(fd, &req, &rsp, nullptr, 0,
++                            write ? BSG_IOCTL_DIR_TO_DEV : BSG_IOCTL_DIR_FROM_DEV);
++    if (ret) return ret;
++    if ((be32toh(rsp.upiu_rsp.header.dword_1) >> 8) & 0xff) return -EIO;
++    if (!write) *value = be32toh(rsp.upiu_rsp.qr.value);
++    return 0;
++}
+
+-    ret = ufs_bsg_ioctl(fd, &req, &rsp, 0, 0, dir);
+-    if (ret) {
+-        LOG(ERROR) << __func__ << ": Error from ufs_bsg_ioctl (return value: " << ret
+-                   << ", error no: " << errno << "\n)";
++static int switch_boot_lun(int fd, __u32 target) {
++    __u32 original = 0;
++    int ret = boot_lun_query(fd, false, &original);
++    if (ret) return ret;
++    if (original != 1 && original != 2) return -EIO;
++    if (target == original) return 0;
++
++    ret = boot_lun_query(fd, true, &target);
++    __u32 actual = 0;
++    int readback = boot_lun_query(fd, false, &actual);
++    if (!ret && !readback && actual == target) return 0;
++
++    // A transport error can arrive after the device accepted the write.
++    if (readback || actual != original) {
++        boot_lun_query(fd, true, &original);
++        if (boot_lun_query(fd, false, &actual) || actual != original) {
++            LOG(ERROR) << "Failed to confirm original UFS boot LUN after switch failure";
++        }
+     }
+-
+-    return ret;
++    return -EIO;
+ }
+
+ int ufs_set_boot_part(int32_t in_slot) {
+-    int ret, fd;
+-    __u32 boot_lun_id = (in_slot == 1) ? 2 : 1;
+-
+-    fd = open(UFS_BSG0_DEV, O_RDWR);
++    if (in_slot != 0 && in_slot != 1) return -EINVAL;
++    int fd = open(UFS_BSG0_DEV, O_RDWR | O_CLOEXEC);
+     if (fd < 0) {
+-        LOG(ERROR) << "Failed to open " UFS_BSG0_DEV ": " << errno;
+-        return errno;
++        PLOG(ERROR) << "Failed to open " UFS_BSG0_DEV;
++        return -EIO;
+     }
+-    LOG(INFO) << "Opened ufs bsg dev: " << UFS_BSG0_DEV << "\n";
+-
+-    ret = ufs_query_attr(fd, boot_lun_id, QUERY_REQ_FUNC_STD_WRITE, QUERY_REQ_OP_WRITE_ATTR,
+-                         QUERY_ATTR_IDN_BOOT_LU_EN, 0, 0);
+-    if (ret)
+-        LOG(ERROR) << "Error requesting ufs attr idn " << QUERY_ATTR_IDN_BOOT_LU_EN
+-                   << " via query ioctl (return value: " << ret << ", error no: " << errno << ")";
+-
+-out:
++    int ret = switch_boot_lun(fd, in_slot + 1);
+     close(fd);
+     return ret;
+ }
+
+-};  // namespace aidl::android::hardware::boot
++}  // namespace aidl::android::hardware::boot

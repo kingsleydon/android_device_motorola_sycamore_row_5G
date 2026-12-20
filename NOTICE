@@ -17,6 +17,9 @@ https://github.com/LineageOS/android_hardware_mediatek/tree/0a6191dc16cb1c7238de
 The manifest captures specific source revisions. The product patches select
 Motorola's Wi-Fi configuration and omit the network updater for this target.
 The boot animation patch omits date and time metadata from generated PNGs.
+The boot control patches add metadata rollback and UFS boot region readback.
+https://github.com/LineageOS/android_hardware_interfaces/tree/a0221f11248a924532444fc7de85d41998b9fe1e
+The upstream UFS BSG source retains its Linux Foundation BSD license notice.
 Permission declarations retain AOSP notices.
 
 USB-C hard-reset callback fix and module build script, GPL-2.0 (see COPYING)

@@ -1,0 +1,59 @@
+diff --git a/boot/1.1/default/boot_control/include/libboot_control/libboot_control.h b/boot/1.1/default/boot_control/include/libboot_control/libboot_control.h
+index 572a8b6..da198c3 100644
+--- a/boot/1.1/default/boot_control/include/libboot_control/libboot_control.h
++++ b/boot/1.1/default/boot_control/include/libboot_control/libboot_control.h
+@@ -17,4 +17,5 @@
+ #pragma once
+
++#include <functional>
+ #include <string>
+
+@@ -34,4 +35,5 @@ class BootControl {
+   unsigned int GetActiveBootSlot();
+   bool SetActiveBootSlot(unsigned int slot);
++  bool SetActiveBootSlotWithRegion(unsigned int slot, const std::function<bool()>& select_region);
+   bool SetSlotAsUnbootable(unsigned int slot);
+   bool SetSlotBootable(unsigned int slot);
+diff --git a/boot/1.1/default/boot_control/libboot_control.cpp b/boot/1.1/default/boot_control/libboot_control.cpp
+index 9387c32..7cf1ba8 100644
+--- a/boot/1.1/default/boot_control/libboot_control.cpp
++++ b/boot/1.1/default/boot_control/libboot_control.cpp
+@@ -281,4 +281,9 @@ unsigned int BootControl::GetActiveBootSlot() {
+
+ bool BootControl::SetActiveBootSlot(unsigned int slot) {
++  return SetActiveBootSlotWithRegion(slot, {});
++}
++
++bool BootControl::SetActiveBootSlotWithRegion(unsigned int slot,
++                                          const std::function<bool()>& select_region) {
+   if (slot >= kMaxNumSlots || slot >= num_slots_) {
+     // Invalid slot number.
+@@ -289,4 +294,10 @@ bool BootControl::SetActiveBootSlot(unsigned int slot) {
+   if (!LoadBootloaderControl(misc_device_, &bootctrl)) return false;
+
++  if (select_region && bootctrl.crc32_le != BootloaderControlLECRC(&bootctrl)) {
++    LOG(ERROR) << "Invalid boot control checksum before region switch";
++    return false;
++  }
++  auto original = bootctrl;
++
+   // Set every other slot with a lower priority than the new "active" slot.
+   const unsigned int kActivePriority = 15;
+@@ -311,4 +322,16 @@ bool BootControl::SetActiveBootSlot(unsigned int slot) {
+   if (slot != current_slot_) bootctrl.slot_info[slot].verity_corrupted = 0;
+
+-  return UpdateAndSaveBootloaderControl(misc_device_, &bootctrl);
++  if (!select_region) return UpdateAndSaveBootloaderControl(misc_device_, &bootctrl);
++  auto save_and_verify = [&](bootloader_control* state) {
++    bootloader_control stored;
++    return UpdateAndSaveBootloaderControl(misc_device_, state) &&
++           LoadBootloaderControl(misc_device_, &stored) && memcmp(&stored, state, sizeof(stored)) == 0;
++  };
++  if (save_and_verify(&bootctrl) && select_region()) return true;
++
++  // Re-selecting the old slot would reset its retry count and leave the target bootable.
++  if (!save_and_verify(&original)) {
++    LOG(ERROR) << "Failed to restore boot metadata after a boot region switch failure";
++  }
++  return false;
+ }

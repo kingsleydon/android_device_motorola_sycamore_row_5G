@@ -26,7 +26,7 @@ for path in "$tree-kernel" "$vendor" "$wifi"; do
         exit 1
     fi
 done
-for project in "$tree" hardware/mediatek vendor/lineage frameworks/native; do
+for project in "$tree" hardware/interfaces hardware/mediatek vendor/lineage frameworks/native; do
     changes=$(git -C "$project" status --porcelain)
     if [[ -n "$changes" ]]; then
         echo "Local changes in $project" >&2
@@ -35,7 +35,9 @@ for project in "$tree" hardware/mediatek vendor/lineage frameworks/native; do
 done
 git -C "$tree" apply --check "$pad/xt2575-4.patch"
 git -C frameworks/native apply --check "$pad/power.patch"
-git -C hardware/mediatek apply --check "$pad/wifi.patch"
+git -C hardware/interfaces apply --check "$pad/boot-control.patch"
+mediatek_patches=("$pad/wifi.patch" "$pad/boot-region.patch")
+git -C hardware/mediatek apply --check "${mediatek_patches[@]}"
 lineage_patches=("$pad/offline-updates.patch" "$pad/bootanimation.patch")
 git -C vendor/lineage apply --check "${lineage_patches[@]}"
 
@@ -86,9 +88,12 @@ rollback() {
     if [[ -f "$work/power-applied" ]]; then
         git -C frameworks/native apply -R "$pad/power.patch"
     fi
-    if [[ -f "$work/wifi-applied" ]]; then
+    if [[ -f "$work/mediatek-applied" ]]; then
         rm -f -- "$wifi"
-        git -C hardware/mediatek apply -R "$pad/wifi.patch"
+        git -C hardware/mediatek apply -R "${mediatek_patches[@]}"
+    fi
+    if [[ -f "$work/interfaces-applied" ]]; then
+        git -C hardware/interfaces apply -R "$pad/boot-control.patch"
     fi
     if [[ -f "$work/lineage-applied" ]]; then
         git -C vendor/lineage apply -R "${lineage_patches[@]}"
@@ -99,8 +104,10 @@ git -C "$tree" apply "$pad/xt2575-4.patch"
 trap 'set +e; rollback; rm -rf -- "$work"' EXIT
 git -C vendor/lineage apply "${lineage_patches[@]}"
 touch "$work/lineage-applied"
-git -C hardware/mediatek apply "$pad/wifi.patch"
-touch "$work/wifi-applied"
+git -C hardware/interfaces apply "$pad/boot-control.patch"
+touch "$work/interfaces-applied"
+git -C hardware/mediatek apply "${mediatek_patches[@]}"
+touch "$work/mediatek-applied"
 git -C frameworks/native apply "$pad/power.patch"
 touch "$work/power-applied"
 cp "$work/dump/vendor/etc/wifi/wpa_supplicant.conf" "$wifi"

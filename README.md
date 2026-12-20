@@ -46,7 +46,8 @@ Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot
 
 ## Known limitations
 
-- On-device OTA updates are disabled. The test device has 8 MiB and 15 MiB `init_boot` partitions on slots A and B. Slot B was unbootable. Recovery installation and rollback remain unverified.
+- On-device OTA updates are disabled. The device has 8 MiB and 15 MiB `init_boot` partitions on slots A and B. Both stock images have an AVB footer at the 8 MiB boundary. The test device has different boot firmware on each slot. Booting the target slot, merging snapshots and bootloader fallback still need hardware validation.
+- The patched MediaTek boot service checks the boot control record and reads back the UFS boot region. It attempts to restore the prior state on a reported switch error. Power loss between writes and failed restoration can still leave inconsistent state. The service running on the source system or in recovery performs the switch.
 - Calls, IMS roaming, SMS, eSIM provisioning, camera capture, audio routing, GNSS and overnight power consumption need further testing.
 - The vendor kernel modules expose the MediaTek sugov_ext governor. The userdebug configuration enforces system verity. Both differ from the current support requirements. Vendor extraction passed against the built target-files and a directory dump. [Extraction from an installed system](BUILDING.md#re-extracting-vendor-files) still needs device verification. [LineageOS device support requirements](https://github.com/LineageOS/charter/blob/c1d68396a32eca92abfc0d12e5cb4bdd8ba18394/device-support-requirements.md)
 
