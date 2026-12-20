@@ -54,7 +54,7 @@ install -Dm644 "$kernel_out/arch/arm64/boot/Image.lz4" "$inputs/staged/Image.lz4
 
 ## Hardware configuration
 
-The device tree selects panel-specific MediaTek PQ calibration at runtime. The package check verifies the [24 stock calibration files](calibration.sha256) for display, audio, camera, power, thermal control and GNSS. Bluetooth audio uses the MediaTek AIDL adapter. The userdebug build enables system and vendor verity. Both CPU policies use the vendor sugov_ext governor with 0 µs up and 22,000 µs down rate limits. The Wi-Fi receive reorder timeout is 50 ms. Stock frequency limits and thermal controls apply.
+The device tree selects panel-specific MediaTek PQ calibration at runtime. The package check verifies the [24 stock calibration files](calibration.sha256) for display, audio, camera, power, thermal control and GNSS. Bluetooth audio uses the MediaTek AIDL adapter. The userdebug build enables system and vendor verity. Both CPU policies use the vendor sugov_ext governor with 0 µs up and 22,000 µs down rate limits. The MediaTek GED timer-based GPU DVFS margin is 50 at boot. The Wi-Fi receive reorder timeout is 50 ms. Stock frequency limits and thermal controls apply.
 
 At 90 Hz, SurfaceFlinger uses a 16.49 ms composition budget for early, early GL and late frames. Firmware 696ccc_021 reports support for EXPENSIVE_RENDERING and DISPLAY_INACTIVE but rejects both requests. The framework power client treats these two modes as unsupported on the XT2575-4 with remote IPower V3. Recheck the vendor implementation when updating firmware.
 

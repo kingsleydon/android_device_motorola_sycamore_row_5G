@@ -138,11 +138,13 @@ def check(archive):
     wifi = archive.read('VENDOR/firmware/wifi.cfg').decode().splitlines()
     require([line.split() for line in wifi if line.strip().startswith('BaMissTimeoutMs')]
             == [['BaMissTimeoutMs', '50']], 'Wi-Fi RX reorder timeout')
-    cpu = archive.read('VENDOR/etc/init/hw/init.cgroup.rc').decode().splitlines()
+    tuning = archive.read('VENDOR/etc/init/hw/init.cgroup.rc').decode().splitlines()
+    margin = '/sys/kernel/ged/hal/timer_base_dvfs_margin'
+    require([line.split() for line in tuning if margin in line] == [['write', margin, '50']], margin)
     for cluster in (0, 6):
         for direction, delay in [('up', 0), ('down', 22000)]:
             knob = f'/sys/devices/system/cpu/cpufreq/policy{cluster}/sugov_ext/{direction}_rate_limit_us'
-            require([line.split() for line in cpu if knob in line] == [['write', knob, str(delay)]], knob)
+            require([line.split() for line in tuning if knob in line] == [['write', knob, str(delay)]], knob)
     policy = archive.read('VENDOR/etc/selinux/vendor_sepolicy.cil')
     require(b'(allow hal_wifi_supplicant_default self (capability (setgid setuid)))' in policy,
             'Missing Wi-Fi supplicant UID/GID transition permissions')

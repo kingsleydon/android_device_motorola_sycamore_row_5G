@@ -696,16 +696,17 @@ index 47049d6..8556d00 100644
 +odm_dlkm /odm_dlkm ext4 ro wait,slotselect,avb,logical,first_stage_mount
 
 diff --git a/rootdir/etc/init.cgroup.rc b/rootdir/etc/init.cgroup.rc
-index cf78864..0ff4d02 100644
+index cf78864..9262e5f 100644
 --- a/rootdir/etc/init.cgroup.rc
 +++ b/rootdir/etc/init.cgroup.rc
-@@ -48 +48,6 @@ on property:sys.boot_completed=1
+@@ -48 +48,7 @@ on property:sys.boot_completed=1
      write /dev/cpuctl/background/cpu.uclamp.latency_sensitive 0
 +on property:sys.boot_completed=1
 +    write /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/up_rate_limit_us 0
 +    write /sys/devices/system/cpu/cpufreq/policy0/sugov_ext/down_rate_limit_us 22000
 +    write /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/up_rate_limit_us 0
 +    write /sys/devices/system/cpu/cpufreq/policy6/sugov_ext/down_rate_limit_us 22000
++    write /sys/kernel/ged/hal/timer_base_dvfs_margin 50
 diff --git a/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml b/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml
 index 33f40e0..46a84ef 100644
 --- a/rro_overlays/FrameworksResOverlaySycamore/res/values/config.xml
