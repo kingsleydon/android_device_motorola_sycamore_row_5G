@@ -105,6 +105,7 @@ def check_android(serial, source_digest, source_time, trusted):
                     f'Active snapshot mapping for {name}')
     check_snapshot_dump(shell('lpdump', '--slot=1'))
     for name, expected in [('ro.product.vendor.model', 'XT2575-4'), ('ro.boot.slot_suffix', '_a'),
+                           ('ro.boot.flash.locked', '0'),
                            ('sys.boot_completed', '1'), ('ro.boot.veritymode', 'enforcing'),
                            ('ro.boot.vbmeta.digest', source_digest), ('ro.build.date.utc', str(source_time))]:
         require(shell('getprop', name) == expected, f'Unexpected {name}')
@@ -113,13 +114,31 @@ def check_android(serial, source_digest, source_time, trusted):
     require(ota_keys(installed) == trusted, 'Installed OTA certificates differ')
 
 
+def getvar(serial, key):
+    output = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key],
+                                     stderr=subprocess.STDOUT, text=True, timeout=15)
+    values = re.findall(rf'^{re.escape(key)}:([^\r\n]*)', output, re.MULTILINE)
+    require(len(values) == 1 and len(values[0].split()) == 1, f'Cannot verify {key}')
+    return values[0].strip()
+
+
+def check_bootloader(serial):
+    for key, expected in [('is-userspace', 'no'), ('current-slot', 'a'),
+                          ('product', 'sycamore_row_5G'), ('unlocked', 'yes')]:
+        require(getvar(serial, key) == expected, f'Unexpected bootloader {key}')
+    # LK prints bare hex and omits init_boot_a. Measure that partition in fastbootd.
+    for part, capacity in [('super', 11811160064), ('boot_a', 67108864),
+                           ('vendor_boot_a', 67108864), ('dtbo_a', 8388608),
+                           ('vbmeta_a', 8388608), ('vbmeta_system_a', 8388608),
+                           ('vbmeta_vendor_a', 8388608)]:
+        value = getvar(serial, f'partition-size:{part}')
+        require(re.fullmatch(r'(?:0x)?[0-9a-fA-F]+', value) and int(value, 16) == capacity,
+                f'Unexpected bootloader capacity for {part}')
+
+
 def check_fastbootd(serial, archive, source):
     def variable(key):
-        output = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key],
-                                         stderr=subprocess.STDOUT, text=True, timeout=15)
-        values = re.findall(rf'^{re.escape(key)}:([^\r\n]*)', output, re.MULTILINE)
-        require(len(values) == 1 and len(values[0].split()) == 1, f'Cannot verify {key}')
-        return values[0].strip()
+        return getvar(serial, key)
 
     require(variable('is-userspace') == 'yes', 'Expected fastbootd')
     require(variable('current-slot') == 'a', 'Expected slot A')
@@ -136,13 +155,13 @@ def check_fastbootd(serial, archive, source):
         size = archive.getinfo(name).file_size
         require(0 < size <= capacity, f'Insufficient space for {part}_a')
         if part in LOGICAL:
+            require(variable(f'is-logical:{part}_a') == 'yes', f'Expected logical {part}_a')
             require(capacity == source.getinfo(name).file_size, f'Unexpected source size: {part}_a')
             if size != capacity:
                 # fastboot flash resizes logical partitions to the raw image length.
                 reviewed = capacity - size == 4096 or (capacity, size) == (306331648, 306323456)
                 require(part == 'product' and size % 4096 == 0 and reviewed,
                         f'Partition resize requires separate review: {part}_a')
-                require(variable('is-logical:product_a') == 'yes', 'Expected logical product_a')
                 print(f'fastboot flash will shrink product_a from {capacity} to {size} bytes')
 
 
@@ -157,7 +176,9 @@ def check_upgrade(args, target):
             for path in ('SYSTEM/etc/security/otacerts.zip',
                          'VENDOR_BOOT/RAMDISK_FRAGMENTS/recovery/RAMDISK/system/etc/security/otacerts.zip'):
                 require(ota_keys(archive.read(path)) == trusted, f'Changed OTA trust in {path}')
-        if args.fastbootd:
+        if args.bootloader:
+            check_bootloader(args.serial)
+        elif args.fastbootd:
             check_fastbootd(args.serial, target, source)
         else:
             check_android(args.serial, digest, source_time, trusted)
@@ -342,9 +363,11 @@ if __name__ == '__main__':
     parser.add_argument('--typec-module', type=Path, help='Compare the packaged USB-C driver with the checked build')
     parser.add_argument('--upgrade-from', type=Path, help='Signed target-files of the running release')
     parser.add_argument('--serial', help='USB serial for a read-only upgrade check')
-    parser.add_argument('--fastbootd', action='store_true', help='Check partition sizes in fastbootd')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--fastbootd', action='store_true', help='Check partition sizes in fastbootd')
+    mode.add_argument('--bootloader', action='store_true', help='Recheck LK before physical writes')
     args = parser.parse_args()
-    if args.upgrade_from or args.serial is not None or args.fastbootd:
+    if args.upgrade_from or args.serial is not None or args.fastbootd or args.bootloader:
         if not (args.upgrade_from and args.serial and args.avb_key):
             parser.error('Upgrade checks require --upgrade-from, --serial and --avb-key')
     with ZipFile(args.target_files) as archive:
