@@ -71,7 +71,13 @@ From the prepared Android checkout, run the pinned LineageOS extract-utils again
 python3 "$PAD/extract-lineage.py" "$SOURCE" "$HOME/xt2575-vendor-check"
 ~~~
 
-The tool stages the extraction in a temporary tree and publishes the vendor directory after verifying its contents. It checks 2,524 vendor files and four build files byte for byte. Four resource-only APKs receive new signatures during packaging. The comparison checks their manifests and resources and rejects unexpected entries. The target-files and dump paths were tested using build 1797746008. Direct extraction over ADB still needs device validation. Keep the original firmware inputs for the kernel modules, DTB, DTBO and Wi-Fi configuration.
+On a device with shell access to su, set serial to the USB serial shown by adb devices and use the following command. It reads only paths listed in proprietary-files.txt and checks each archive entry before copying its contents.
+
+~~~bash
+python3 "$PAD/extract-lineage.py" adb-su "$HOME/xt2575-vendor-check" --serial "$serial"
+~~~
+
+The tool stages the extraction in a temporary tree and publishes the vendor directory after verifying its contents. It checks 2,524 vendor files and four build files byte for byte. Four resource-only APKs receive new signatures during packaging. The comparison checks their manifests and resources and rejects unexpected entries. The target-files and dump paths were tested using build 1797746008. The adb-su capture and Linux extraction stages were tested separately on build 1797793579. Keep the original firmware inputs for the kernel modules, DTB, DTBO and Wi-Fi configuration.
 
 ## Kernel verification
 

@@ -46,12 +46,14 @@ Build 1797793579 includes the boot control fixes in Android and recovery. The re
 
 Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot, charging, 5 GHz Wi-Fi reconnection and Bluetooth startup. Single-frame tests used hardware decoding for AVC, HEVC, VP9, H.263 and MPEG-4 Part 2, and software decoding for VP8 and AV1.
 
+The [vendor extraction check](BUILDING.md#re-extracting-vendor-files) read 2,528 files over USB using adb-su on an XT2575-4. Every file matched the signed 1797793579 vendor payload byte for byte. Running LineageOS extract-utils on that dump reproduced the reference vendor tree digest.
+
 ## Known limitations
 
 - **Use slot A only on the reviewed unlocked XT2575-4.** Both bootloaders have a 140 MiB AVB memory pool. Loading boot, vendor_boot and init_boot at partition capacity requires 136 MiB on A and 143 MiB on B. A smaller image leaves the physical capacity unchanged. An independent XT2575-4 port reports a halt on B. The network updater is disabled. Do not activate B or sideload an A/B update on this layout. [XT2575-4 bootloader observations](https://github.com/jimmielin/xt2575-mainline-linux/blob/6adf3d6eeb5518c6b7945874a099087ae8807523/docs/booting.md#before-you-start)
 - Android can report an idle merge status during an active update. The Android preflight checks device mappings and snapshot records from `lpdump --slot=1`. A staged update can leave snapshot records after the mappings disappear. Resolve any pending update in Android before entering fastbootd.
 - The patched MediaTek boot service checks the boot control record and reads back the UFS boot region. It attempts to restore the prior state on a reported switch error. Power loss between writes and failed restoration can still leave inconsistent state. The service running on the source system or in recovery performs the switch.
 - Calls, IMS roaming, SMS, eSIM provisioning, camera capture, audio routing, GNSS and overnight power consumption need further testing.
-- The vendor kernel modules expose the MediaTek sugov_ext governor. The userdebug configuration enforces system verity. Both differ from the current support requirements. Vendor extraction passed against the built target-files and a directory dump. [Extraction from an installed system](BUILDING.md#re-extracting-vendor-files) still needs device verification. [LineageOS device support requirements](https://github.com/LineageOS/charter/blob/c1d68396a32eca92abfc0d12e5cb4bdd8ba18394/device-support-requirements.md)
+- The vendor kernel modules expose the MediaTek sugov_ext governor. The userdebug configuration enforces system verity. Both differ from the current support requirements. [LineageOS device support requirements](https://github.com/LineageOS/charter/blob/c1d68396a32eca92abfc0d12e5cb4bdd8ba18394/device-support-requirements.md)
 
 [License](LICENSE) · [Attribution](NOTICE)

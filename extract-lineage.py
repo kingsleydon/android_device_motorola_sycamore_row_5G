@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -17,7 +18,7 @@ VENDOR = Path('vendor/lenovo/sycamore_row_5G')
 EXPECTED = '48a718640fdedfd2738e2758269f742e1048af27e83cae9e08d2cac39e8532a6'
 
 
-def unpack_vendor(archive, dump):
+def vendor_paths():
     # Only materialize the installed paths declared by the pinned device tree.
     paths = (DEVICE / 'proprietary-files.txt').read_text().splitlines()
     for line in paths:
@@ -26,11 +27,39 @@ def unpack_vendor(archive, dump):
         path = Path(line.split(';', 1)[0].split(':')[-1])
         if not path.is_relative_to('vendor') or '..' in path.parts:
             raise ValueError(f'Unexpected vendor path: {path}')
+        yield path
+
+
+def unpack_vendor(archive, dump):
+    for path in vendor_paths():
         source = 'VENDOR/' + path.relative_to('vendor').as_posix()
         dest = dump / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(source) as src, dest.open('xb') as output:
             shutil.copyfileobj(src, output)
+
+
+def read_device(serial, dump):
+    paths = set(vendor_paths())
+    manifest = ''.join(f'{path}\n' for path in sorted(paths)).encode()
+    command = ['adb', '-s', serial, 'shell', '-T',
+               "su -c 'tar -cf - -C / --no-recursion -T -'"]
+    archive = dump.parent / 'vendor.tar'
+    with archive.open('xb') as stream:
+        subprocess.run(command, input=manifest, stdout=stream, check=True)
+    with tarfile.open(archive, 'r:') as tar:
+        for entry in tar:
+            path = Path(entry.name)
+            if not entry.isfile() or path not in paths:
+                raise ValueError(f'Unexpected vendor entry: {entry.name}')
+            paths.remove(path)
+            dest = dump / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with tar.extractfile(entry) as src, dest.open('xb') as output:
+                shutil.copyfileobj(src, output)
+    if paths:
+        raise ValueError(f'Missing vendor files: {len(paths)}')
+    archive.unlink()
 
 
 def verify(root):
@@ -59,9 +88,12 @@ def verify(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', help='adb, dump directory containing vendor/, or target-files ZIP')
+    parser.add_argument('source', help='adb, adb-su, dump directory containing vendor/, or target-files ZIP')
+    parser.add_argument('--serial', help='USB serial for adb-su')
     parser.add_argument('output', type=Path, help='New directory for the verified vendor tree')
     args = parser.parse_args()
+    if (args.source == 'adb-su') != bool(args.serial):
+        parser.error('Use --serial only and always with adb-su')
     if args.output.exists() or args.output.is_symlink():
         parser.error('Choose a new output directory')
     with TemporaryDirectory(dir=args.output.parent) as temp:
@@ -74,7 +106,10 @@ def main():
         shutil.copytree('tools/extract-utils/extract_utils', tools / 'extract_utils')
         (work / 'prebuilts').symlink_to(Path('prebuilts').resolve())
         source = args.source
-        if source != 'adb':
+        if source == 'adb-su':
+            source = work / 'dump'
+            read_device(args.serial, source)
+        elif source != 'adb':
             source = Path(source).resolve(strict=True)
             if source.is_file():
                 with ZipFile(source) as archive:
