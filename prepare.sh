@@ -18,7 +18,7 @@ for path in "$tree-kernel" "$vendor" "$wifi"; do
         exit 1
     fi
 done
-for project in "$tree" hardware/mediatek vendor/lineage; do
+for project in "$tree" hardware/mediatek vendor/lineage frameworks/native; do
     changes=$(git -C "$project" status --porcelain)
     if [[ -n "$changes" ]]; then
         echo "Local changes in $project" >&2
@@ -26,6 +26,7 @@ for project in "$tree" hardware/mediatek vendor/lineage; do
     fi
 done
 git -C "$tree" apply --check "$pad/xt2575-4.patch"
+git -C frameworks/native apply --check "$pad/power.patch"
 git -C hardware/mediatek apply --check "$pad/wifi.patch"
 git -C vendor/lineage apply --check "$pad/offline-updates.patch"
 
@@ -71,6 +72,9 @@ rollback() {
     if [[ ! -d "$work/dump/kernel" && -d "$tree-kernel" ]]; then
         mv -T "$tree-kernel" "$work/dump/kernel"
     fi
+    if [[ -f "$work/power-applied" ]]; then
+        git -C frameworks/native apply -R "$pad/power.patch"
+    fi
     if [[ -f "$work/wifi-applied" ]]; then
         rm -f -- "$wifi"
         git -C hardware/mediatek apply -R "$pad/wifi.patch"
@@ -86,6 +90,8 @@ git -C vendor/lineage apply "$pad/offline-updates.patch"
 touch "$work/updater-applied"
 git -C hardware/mediatek apply "$pad/wifi.patch"
 touch "$work/wifi-applied"
+git -C frameworks/native apply "$pad/power.patch"
+touch "$work/power-applied"
 cp "$work/dump/vendor/etc/wifi/wpa_supplicant.conf" "$wifi"
 mv -T "$work/dump/kernel" "$tree-kernel"
 mv -T "$work/$vendor" "$vendor"

@@ -1,0 +1,31 @@
+--- a/services/powermanager/PowerHalWrapper.cpp
++++ b/services/powermanager/PowerHalWrapper.cpp
+@@ -22,6 +22,9 @@
+ #include <powermanager/HalResult.h>
+ #include <powermanager/PowerHalWrapper.h>
++#include <sys/system_properties.h>
+ #include <utils/Log.h>
+
++#include <cstring>
++
+ using namespace android::hardware::power;
+ namespace Aidl = aidl::android::hardware::power;
+@@ -252,4 +255,18 @@
+         }
+
++        // XT2575-4 firmware 696ccc_021 advertises both modes but rejects setMode.
++        // Resolve the discrepancy once per mode and HAL connection.
++        if (isSupported && mHandle->isRemote() &&
++            (mode == Aidl::Mode::EXPENSIVE_RENDERING || mode == Aidl::Mode::DISPLAY_INACTIVE)) {
++            char model[PROP_VALUE_MAX] = {};
++            __system_property_get("ro.product.model", model);
++            int32_t version = 0;
++            if (std::strcmp(model, "XT2575-4") == 0 &&
++                mHandle->getInterfaceVersion(&version).isOk() && version == 3) {
++                ALOGI("XT2575-4 IPower V3: treating %s as unsupported", toString(mode).c_str());
++                isSupported = false;
++            }
++        }
++
+         mModeSupportedArray[idx] = isSupported ? HalSupport::ON : HalSupport::OFF;
+         if (!isSupported) {
