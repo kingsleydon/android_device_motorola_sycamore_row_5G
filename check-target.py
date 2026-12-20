@@ -77,6 +77,14 @@ def release_time(archive):
     return int(props['ro.build.date.utc'])
 
 
+def check_snapshot_dump(dump):
+    # A staged OTA can have no mapped devices and report 'none' via lpdump.
+    # Its snapshot records survive until the update is reset or merged.
+    states = re.findall(r'^Update state: (.+)$', dump, re.MULTILINE)
+    require(states == ['none'], 'Pending or unknown Virtual A/B update')
+    require(not re.search(r'^Snapshot:', dump, re.MULTILINE), 'Pending snapshot records')
+
+
 def check_android(serial, source_digest, source_time, trusted):
     adb = ['adb', '-s', serial]
 
@@ -86,6 +94,16 @@ def check_android(serial, source_digest, source_time, trusted):
     status = shell('gsi_tool', 'status').splitlines()
     require(status in (['normal'], ['installed', 'disabled']), 'Running, pending or unknown DSU state')
     require(shell('getprop', 'ro.gsid.image_running') in ('', '0', 'false'), 'Conflicting DSU state')
+    # During payload application the boot HAL can still report merge status NONE.
+    mapped = set(shell('ls', '-1', '/dev/block/mapper').splitlines())
+    require('system_a' in mapped, 'Cannot confirm running logical partition mappings')
+    for part in LOGICAL:
+        for slot in ('a', 'b'):
+            name = f'{part}_{slot}'
+            # A reserved -cow mapping can survive a normal boot without a live snapshot.
+            require(not mapped.intersection({name + '-base', name + '-user'}),
+                    f'Active snapshot mapping for {name}')
+    check_snapshot_dump(shell('lpdump', '--slot=1'))
     for name, expected in [('ro.product.vendor.model', 'XT2575-4'), ('ro.boot.slot_suffix', '_a'),
                            ('sys.boot_completed', '1'), ('ro.boot.veritymode', 'enforcing'),
                            ('ro.boot.vbmeta.digest', source_digest), ('ro.build.date.utc', str(source_time))]:
