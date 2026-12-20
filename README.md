@@ -25,7 +25,7 @@ check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --ser
 "${check[@]}"
 ~~~
 
-4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, the 8 MiB init_boot_a layout, the expected super size and matching logical partition sizes. An unsupported query or a resize requires separate review.
+4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, 64/8/64 MiB for boot_a, init_boot_a and vendor_boot_a, the expected super size and logical partition sizes matching the previous build. The only supported resize is a one-block (4096-byte) reduction of logical product_a. Android 17 fastboot resizes it during flash. Stop on any unsupported query or other resize.
 
 ~~~bash
 "${check[@]}" --fastbootd
@@ -36,13 +36,13 @@ check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --ser
 
 ## Validation
 
-Incremental Android 17 userdebug build 1797746008 passed the target-files checks, including the compiled rotation defaults, stock Wi-Fi configuration, 24 calibration files, the rebuilt WUSB3812 driver and AVB verification across 14 images. All 4,009 distinct imports across 396 modules resolved against the GKI and vendor exports. VINTF reported COMPATIBLE. The build uses test keys and a locally built GKI kernel. A full build from an empty output directory and on-device validation of this revision are pending. The USB upgrade checks have been exercised with simulated fastboot responses.
+Incremental Android 17 userdebug build 1797746008 passed the target-files checks, including the compiled rotation defaults, stock Wi-Fi configuration, 24 calibration files, the rebuilt WUSB3812 driver and AVB verification across 14 images. All 4,009 distinct imports across 396 modules resolved against the GKI and vendor exports. VINTF reported COMPATIBLE. The build uses a locally built GKI kernel. The release-signed package passed VINTF and AVB checks. The recovery fragment in vendor_boot matched the recovery binaries, mount table and OTA certificate bundle. Offline replay of both the full OTA and the incremental OTA from build 1797715794 reproduced all 14 signed images byte for byte. A full build from an empty output directory and on-device validation of this revision are pending. The USB upgrade checks have been exercised with simulated fastboot responses.
 
 Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot, charging, 5 GHz Wi-Fi reconnection and Bluetooth startup. Single-frame tests used hardware decoding for AVC, HEVC, VP9, H.263 and MPEG-4 Part 2, and software decoding for VP8 and AV1.
 
 ## Known limitations
 
-- OTA updates are disabled. The test device has 8 MiB and 15 MiB `init_boot` partitions on slots A and B. Slot B was unbootable. Recovery installation and rollback remain unverified.
+- On-device OTA updates are disabled. The test device has 8 MiB and 15 MiB `init_boot` partitions on slots A and B. Slot B was unbootable. Recovery installation and rollback remain unverified.
 - Calls, IMS roaming, SMS, eSIM provisioning, camera capture, audio routing, GNSS and overnight power consumption need further testing.
 - The vendor kernel modules expose the MediaTek sugov_ext governor. The userdebug configuration enforces system verity. Both differ from the current support requirements. Vendor extraction passed against the built target-files and a directory dump. [Extraction from an installed system](BUILDING.md#re-extracting-vendor-files) still needs device verification. [LineageOS device support requirements](https://github.com/LineageOS/charter/blob/c1d68396a32eca92abfc0d12e5cb4bdd8ba18394/device-support-requirements.md)
 

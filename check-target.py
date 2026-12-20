@@ -94,7 +94,7 @@ def check_android(serial, source_digest, source_time, trusted):
     require(ota_keys(installed) == trusted, 'Installed OTA certificates differ')
 
 
-def check_fastbootd(serial, archive):
+def check_fastbootd(serial, archive, source):
     def variable(key):
         output = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key],
                                          stderr=subprocess.STDOUT, text=True, timeout=15)
@@ -106,16 +106,24 @@ def check_fastbootd(serial, archive):
     require(variable('current-slot') == 'a', 'Expected slot A')
     require(variable('snapshot-update-status') == 'none', 'Pending snapshots')
     require(int(variable('partition-size:super'), 0) == 11811160064, 'Unexpected super layout')
-    require(int(variable('partition-size:init_boot_a'), 0) == 8388608, 'Unexpected init_boot_a layout')
+    boot_layout = {'boot': 67108864, 'init_boot': 8388608, 'vendor_boot': 67108864}
     for part in archive.read('META/ab_partitions.txt').decode().split():
         capacity = int(variable(f'partition-size:{part}_a'), 0)
+        if part in boot_layout:
+            require(capacity == boot_layout[part], f'Unexpected {part}_a layout')
         name = f'IMAGES/{part}.img'
         with archive.open(name) as image:
             require(image.read(4) != bytes.fromhex('3aff26ed'), f'Expected raw image for {part}')
         size = archive.getinfo(name).file_size
         require(0 < size <= capacity, f'Insufficient space for {part}_a')
         if part in LOGICAL:
-            require(size == capacity, f'Partition resize requires separate review: {part}_a')
+            require(capacity == source.getinfo(name).file_size, f'Unexpected source size: {part}_a')
+            if size != capacity:
+                # fastboot flash resizes logical partitions to the raw image length.
+                require(part == 'product' and size % 4096 == 0 and capacity - size == 4096,
+                        f'Partition resize requires separate review: {part}_a')
+                require(variable('is-logical:product_a') == 'yes', 'Expected logical product_a')
+                print(f'fastboot flash will shrink product_a from {capacity} to {size} bytes')
 
 
 def check_upgrade(args, target):
@@ -129,10 +137,10 @@ def check_upgrade(args, target):
             for path in ('SYSTEM/etc/security/otacerts.zip',
                          'VENDOR_BOOT/RAMDISK_FRAGMENTS/recovery/RAMDISK/system/etc/security/otacerts.zip'):
                 require(ota_keys(archive.read(path)) == trusted, f'Changed OTA trust in {path}')
-    if args.fastbootd:
-        check_fastbootd(args.serial, target)
-    else:
-        check_android(args.serial, digest, source_time, trusted)
+        if args.fastbootd:
+            check_fastbootd(args.serial, target, source)
+        else:
+            check_android(args.serial, digest, source_time, trusted)
 
 
 def check_hardware(archive):
