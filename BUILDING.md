@@ -28,6 +28,9 @@ export BUILD_NUMBER="$BUILD_DATETIME"
 source build/envsetup.sh
 lunch lineage_sycamore_row_5G-cp2a-userdebug
 product=out/target/product/sycamore_row_5G
+# Make reads the build ID from a file outside its dependency graph. Regenerate
+# these outputs on a version change, including retries of interrupted builds.
+rm -f "$product/boot.img" "$product/dtbo.img" "$product/vendor/build.prop" "$product/misc_info.txt"
 m -j3 kernel
 inputs=device/lenovo/sycamore_row_5G-kernel
 ramdisk="$inputs/modules/vendor_ramdisk"
@@ -54,7 +57,7 @@ Preparation runs once. It stages extraction, checks the contents of 401 kernel i
 
 The USB-C build compares the imported symbol versions with the stock driver, checks both callbacks and verifies the stripped module against a tested reference after excluding its linker build ID. Keep the checked module for retries of the same release. The package check compares it byte for byte with the vendor ramdisk entry.
 
-The target check compares the embedded project revisions with `manifest.xml` and the AVB footer arguments with `ro.build.fingerprint`. Keep the pinned manifest beside `check-target.py`. When updating the snapshot, regenerate the manifest and start with an empty output directory. An incremental build can reuse a previous revision’s manifest or AVB arguments. The boot animation generator omits PNG date and time chunks to keep the frame data reproducible.
+The target check compares the embedded project revisions with `manifest.xml` and the AVB footer arguments with `ro.build.fingerprint`. It also compares the fingerprint, build timestamp and incremental version in ten partition property files. Keep the pinned manifest beside `check-target.py`. When updating the snapshot, regenerate the manifest and start with an empty output directory. An incremental build can reuse a previous revision’s manifest or AVB arguments. The boot animation generator omits PNG date and time chunks to keep the frame data reproducible.
 
 The AVB check extracts 14 images into a temporary directory and verifies the signing key, chain locations and SHA-256 coverage. Allow 12 GiB of temporary disk space. Confirm that checkvintf reports COMPATIBLE. Its ZIP reader scans a subset of the archive and may log missing boot image properties.
 

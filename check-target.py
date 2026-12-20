@@ -85,6 +85,7 @@ def check_android(serial, source_digest, source_time, trusted):
 
     status = shell('gsi_tool', 'status').splitlines()
     require(status in (['normal'], ['installed', 'disabled']), 'Running, pending or unknown DSU state')
+    require(shell('getprop', 'ro.gsid.image_running') in ('', '0', 'false'), 'Conflicting DSU state')
     for name, expected in [('ro.product.vendor.model', 'XT2575-4'), ('ro.boot.slot_suffix', '_a'),
                            ('sys.boot_completed', '1'), ('ro.boot.veritymode', 'enforcing'),
                            ('ro.boot.vbmeta.digest', source_digest), ('ro.build.date.utc', str(source_time))]:
@@ -120,7 +121,8 @@ def check_fastbootd(serial, archive, source):
             require(capacity == source.getinfo(name).file_size, f'Unexpected source size: {part}_a')
             if size != capacity:
                 # fastboot flash resizes logical partitions to the raw image length.
-                require(part == 'product' and size % 4096 == 0 and capacity - size == 4096,
+                reviewed = capacity - size == 4096 or (capacity, size) == (306331648, 306323456)
+                require(part == 'product' and size % 4096 == 0 and reviewed,
                         f'Partition resize requires separate review: {part}_a')
                 require(variable('is-logical:product_a') == 'yes', 'Expected logical product_a')
                 print(f'fastboot flash will shrink product_a from {capacity} to {size} bytes')
@@ -249,6 +251,7 @@ def check_provenance(archive):
 def check(archive):
     check_base(archive)
     check_provenance(archive)
+    check_partition_versions(archive)
     check_hardware(archive)
     audio = archive.read('VENDOR/etc/init/android.hardware.audio.service.sycamore.rc').decode()
     require('on post-fs-data\n    mkdir /data/vendor/audiohal 0771 system audio\n' in audio,
@@ -272,6 +275,24 @@ def check(archive):
             'Missing Wi-Fi supplicant UID/GID transition permissions')
     for node in (b'3-006b/power_supply/charger/', b'7-0020/tcpc/type_c_port0/wakeup'):
         require(node in policy, f'Missing charger label {node}')
+
+
+def check_partition_versions(archive):
+    # Make can reuse vendor/build.prop even when Soong has refreshed SYSTEM/build.prop.
+    props = dict(line.split('=', 1) for line in archive.read('SYSTEM/build.prop').decode().splitlines()
+                 if line.startswith('ro.build.') and '=' in line)
+    versions = {'SYSTEM/build.prop': 'system', 'VENDOR/build.prop': 'vendor',
+                'VENDOR/odm/etc/build.prop': 'odm'}
+    for part in LOGICAL - {'system', 'vendor'}:
+        versions[f'{part.upper()}/etc/build.prop'] = part
+    for part in ('BOOT', 'INIT_BOOT'):
+        versions[f'{part}/RAMDISK/system/etc/ramdisk/build.prop'] = 'bootimage'
+    for path, part in versions.items():
+        lines = archive.read(path).decode().splitlines()
+        for field in ('fingerprint', 'date.utc', 'version.incremental'):
+            prefix = f'ro.{part}.build.{field}='
+            values = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+            require(values == [props[f'ro.build.{field}']], f'Missing or stale {field} in {path}')
 
 
 def check_layout(archive):

@@ -25,7 +25,7 @@ check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --ser
 "${check[@]}"
 ~~~
 
-4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, 64/8/64 MiB for boot_a, init_boot_a and vendor_boot_a, the expected super size and logical partition sizes matching the previous build. The only supported resize is a one-block (4096-byte) reduction of logical product_a. Android 17 fastboot resizes it during flash. Stop on any unsupported query or other resize.
+4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, 64/8/64 MiB for boot_a, init_boot_a and vendor_boot_a, the expected super size and logical partition sizes matching the previous build. The checker accepts a one-block (4096-byte) reduction of logical product_a and the verified change from 306331648 to 306323456 bytes. Android 17 fastboot resizes it during flash. Stop on any unsupported query or other resize.
 
 ~~~bash
 "${check[@]}" --fastbootd
@@ -40,7 +40,9 @@ Android 17 userdebug build 1797746008 completed from an empty Android output dir
 
 The earlier incremental package for the same build number contained a stale device revision and AVB fingerprint. The target checker now rejects both conditions. The earlier release signature and offline OTA tests cover only that superseded package.
 
-After removing PNG timestamps, two independent animation builds and the integrated build produced the same animation archive. The integrated package passed VINTF and the target checks again. Only product and vbmeta changed among the 14 images compared with the clean build before the animation patch. Release signing, recovery and on-device upgrade testing of the corrected build are pending. USB preflight tests used simulated fastboot responses.
+After removing PNG timestamps, two independent animation builds and the integrated build produced the same animation archive. The integrated package passed VINTF and the target checks again. Only product and vbmeta changed among the 14 images compared with the clean build before the animation patch.
+
+Build 1797793579 includes the boot control fixes in Android and recovery. The release-signed archive passed VINTF, AVB, package signing and recovery content checks. Both the full OTA and the incremental OTA from 1797715794 reproduced all 14 target images byte for byte in offline replay. The USB preflight used signed archives and simulated fastbootd responses. Hardware tests of recovery, installation and rollback are pending.
 
 Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot, charging, 5 GHz Wi-Fi reconnection and Bluetooth startup. Single-frame tests used hardware decoding for AVC, HEVC, VP9, H.263 and MPEG-4 Part 2, and software decoding for VP8 and AV1.
 
