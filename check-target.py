@@ -117,9 +117,9 @@ def check_fastbootd(serial, archive, source):
     def variable(key):
         output = subprocess.check_output(['fastboot', '-s', serial, 'getvar', key],
                                          stderr=subprocess.STDOUT, text=True, timeout=15)
-        values = re.findall(rf'^{re.escape(key)}:\s*(\S+)', output, re.MULTILINE)
-        require(len(values) == 1, f'Cannot verify {key}')
-        return values[0]
+        values = re.findall(rf'^{re.escape(key)}:([^\r\n]*)', output, re.MULTILINE)
+        require(len(values) == 1 and len(values[0].split()) == 1, f'Cannot verify {key}')
+        return values[0].strip()
 
     require(variable('is-userspace') == 'yes', 'Expected fastbootd')
     require(variable('current-slot') == 'a', 'Expected slot A')
