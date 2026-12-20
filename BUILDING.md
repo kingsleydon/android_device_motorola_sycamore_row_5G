@@ -19,6 +19,8 @@ repo init --standalone-manifest -u "file://$PAD/manifest.xml" --git-lfs
 repo sync -c -j4
 python3 "$PAD/check-sources.py"
 bash "$PAD/prepare.sh" "$STOCK"
+export BUILD_DATETIME="$(date -u +%s)"
+export BUILD_NUMBER="$BUILD_DATETIME"
 source build/envsetup.sh
 lunch lineage_sycamore_row_5G-cp2a-userdebug
 m -j3 otatools-package target-files-package
@@ -28,9 +30,9 @@ python3 "$PAD/check-target.py" "$target" --avb-key vendor/lineage-priv/keys/avb.
 out/host/linux-x86/bin/check_target_files_vintf -v -p out/host/linux-x86 "$target"
 ~~~
 
-The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the three projects it modifies.
+The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the four projects it modifies.
 
-Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies the three patches, selects the stock Wi-Fi configuration for this target and creates a local AVB key if needed. For a rebuild, resume at the envsetup step. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch)
+Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies the four patches, selects the stock Wi-Fi configuration for this target and creates a local AVB key if needed. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch)
 
 The AVB check extracts 14 images into a temporary directory and verifies the signing key, chain locations and SHA-256 coverage. Allow 12 GiB of temporary disk space. Confirm that checkvintf reports COMPATIBLE. Its ZIP reader scans a subset of the archive and may log missing boot image properties.
 
