@@ -24,15 +24,26 @@ def require(condition, message):
 
 
 def check_defaults(archive, aapt2):
-    with TemporaryDirectory() as directory:
-        apk = Path(directory) / 'SettingsProvider.apk'
-        apk.write_bytes(archive.read('SYSTEM/priv-app/SettingsProvider/SettingsProvider.apk'))
-        resources = subprocess.check_output([aapt2, 'dump', 'resources', apk], text=True)
+    def dump_resources(path):
+        with TemporaryDirectory() as directory:
+            apk = Path(directory) / Path(path).name
+            apk.write_bytes(archive.read(path))
+            return subprocess.check_output([aapt2, 'dump', 'resources', apk], text=True)
+
+    resources = dump_resources('SYSTEM/priv-app/SettingsProvider/SettingsProvider.apk')
     for name, value in [('bool/def_accelerometer_rotation', 'true'),
                         ('integer/def_user_rotation', '1'),
                         ('bool/def_screen_brightness_automatic_mode', 'true')]:
         pattern = rf' resource 0x[0-9a-f]+ {name}\s+\(\) {value}$'
         require(re.search(pattern, resources, re.MULTILINE), f'Expected {name} = {value}')
+
+    # A stale overlay key compiles but leaves the device without a resource mapping.
+    name = 'bool/config_face_enroll_hal_owns_camera'
+    pattern = rf' resource 0x[0-9a-f]+ {name}\s+\(\) '
+    settings = dump_resources('SYSTEM_EXT/priv-app/Settings/Settings.apk')
+    require(re.search(pattern, settings), f'Settings is missing {name}')
+    overlay = dump_resources('VENDOR/overlay/SettingsResOverlaySycamore.apk')
+    require(re.search(pattern + 'true$', overlay, re.MULTILINE), f'Expected vendor {name} = true')
 
 
 def check_avb(archive, key, avbtool):

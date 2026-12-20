@@ -48,7 +48,7 @@ Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot
 
 The [vendor extraction check](BUILDING.md#re-extracting-vendor-files) read 2,528 files over USB using adb-su on an XT2575-4. Every file matched the signed 1797793579 vendor payload byte for byte. Running LineageOS extract-utils on that dump reproduced the reference vendor tree digest.
 
-The source now uses the Android 17 Settings resource config_face_enroll_hal_owns_camera to pass the preview surface to the ArcSoft HAL. The overlay compiled against the release framework. The earlier resource name was absent from Settings on build 1797793579. A new vendor image and on-device enrollment test are pending.
+Development build 1797809559 passed the package checks, AVB and VINTF. The vendor overlay now enables the Android 17 Settings resource `config_face_enroll_hal_owns_camera` for the ArcSoft HAL. The checker verifies both the target resource and the overlay value. Compared with the previous development package, all 14 image sizes matched and only the Settings overlay changed among APKs. The kernel and all 396 packaged modules matched the checked inputs. On-device resource mapping, enrollment and authentication still need verification with the new vendor image.
 
 ## Known limitations
 

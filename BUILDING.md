@@ -34,8 +34,7 @@ rm -f "$product/boot.img" "$product/dtbo.img" "$product/vendor/build.prop" "$pro
 m -j3 kernel
 inputs=device/lenovo/sycamore_row_5G-kernel
 ramdisk="$inputs/modules/vendor_ramdisk"
-usb="$PWD/out/xt2575-usb-$BUILD_NUMBER"
-mkdir -p "$usb"
+usb=$(mktemp -d "$PWD/out/xt2575-usb-$BUILD_NUMBER.XXXXXXXX")
 # Preserve the stock input for later revisions in this checkout.
 if [ ! -d out/xt2575-stock-ramdisk ]; then
     cp -a "$ramdisk" out/xt2575-stock-ramdisk
@@ -55,7 +54,9 @@ The pinned manifest includes the device projects. The smaller xt2575-4.xml is an
 
 Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies seven patches, selects the stock Wi-Fi configuration for this target and prints the AVB public key fingerprint. Restore the existing key at `vendor/lineage-priv/keys/avb.pem` before preparing a subsequent checkout. Only `--new-development-key` permits creation of a missing key. Compare the fingerprint with your previous record. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Animation timestamps](bootanimation.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch) · [Boot metadata](boot-control.patch) · [UFS boot region](boot-region.patch)
 
-The USB-C build compares the imported symbol versions with the stock driver, checks both callbacks and verifies the stripped module against a tested reference after excluding its linker build ID. Keep the checked module for retries of the same release. The package check compares it byte for byte with the vendor ramdisk entry.
+The USB-C build compares the imported symbol versions with the stock driver, checks both callbacks and verifies the stripped module against a tested reference after excluding its linker build ID. Each run uses a fresh driver directory so a retry preserves the previous output. The package check compares the checked module byte for byte with the vendor ramdisk entry.
+
+The package check also looks up `bool/config_face_enroll_hal_owns_camera` in the compiled Settings resources and checks that the vendor overlay enables it. After booting the matching vendor image, verify the mapping with `adb shell cmd overlay lookup com.android.settings com.android.settings:bool/config_face_enroll_hal_owns_camera`. Expect `true`. Enrollment and authentication require a separate device test.
 
 The target check compares the embedded project revisions with `manifest.xml` and the AVB footer arguments with `ro.build.fingerprint`. It also compares the fingerprint, build timestamp and incremental version in ten partition property files. Keep the pinned manifest beside `check-target.py`. When updating the snapshot, regenerate the manifest and start with an empty output directory. An incremental build can reuse a previous revision’s manifest or AVB arguments. The boot animation generator omits PNG date and time chunks to keep the frame data reproducible.
 
