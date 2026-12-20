@@ -58,6 +58,16 @@ The AVB check extracts 14 images into a temporary directory and verifies the sig
 
 The development build reports test-keys. LineageOS sets `PRODUCT_NOT_DEBUGGABLE_IN_USERDEBUG` in `vendor/lineage/config/common.mk`, so the checker expects `ro.debuggable=0`. The AVB key alone does not sign APKs, APEXes or OTAs. A binary release needs its own signing inventory, verification of recovery trust and AVB chains, appropriate redistribution rights, and device testing. Full CTS and VTS qualification remains open. [Android release signing](https://source.android.com/docs/core/ota/sign_builds)
 
+## Re-extracting vendor files
+
+From the prepared Android checkout, run the pinned LineageOS extract-utils against a matching installation. Set SOURCE to a dump directory containing vendor/, a target-files ZIP or `adb` for a single attached device with root-capable ADB. The upstream ADB backend requests adb root. Choose a new output directory outside the checkout.
+
+~~~bash
+python3 "$PAD/extract-lineage.py" "$SOURCE" "$HOME/xt2575-vendor-check"
+~~~
+
+The tool stages the extraction in a temporary tree and publishes the vendor directory after verifying its contents. It checks 2,524 vendor files and four build files byte for byte. Four resource-only APKs receive new signatures during packaging. The comparison checks their manifests and resources and rejects unexpected entries. The target-files and dump paths were tested using build 1797746008. Direct extraction over ADB still needs device validation. Keep the original firmware inputs for the kernel modules, DTB, DTBO and Wi-Fi configuration.
+
 ## Kernel verification
 
 The default build compiles the kernel from the pinned source. Check the vendor modules against the final kernel symbol table from the same build. The reference build resolved 4,009 distinct imports across 396 modules.
