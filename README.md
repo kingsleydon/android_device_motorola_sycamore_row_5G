@@ -48,6 +48,8 @@ Hardware tests on one XT2575-4 running an earlier build confirmed landscape boot
 
 The [vendor extraction check](BUILDING.md#re-extracting-vendor-files) read 2,528 files over USB using adb-su on an XT2575-4. Every file matched the signed 1797793579 vendor payload byte for byte. Running LineageOS extract-utils on that dump reproduced the reference vendor tree digest.
 
+The source now uses the Android 17 Settings resource config_face_enroll_hal_owns_camera to pass the preview surface to the ArcSoft HAL. The overlay compiled against the release framework. The earlier resource name was absent from Settings on build 1797793579. A new vendor image and on-device enrollment test are pending.
+
 ## Known limitations
 
 - **Use slot A only on the reviewed unlocked XT2575-4.** Both bootloaders have a 140 MiB AVB memory pool. Loading boot, vendor_boot and init_boot at partition capacity requires 136 MiB on A and 143 MiB on B. A smaller image leaves the physical capacity unchanged. An independent XT2575-4 port reports a halt on B. The network updater is disabled. Do not activate B or sideload an A/B update on this layout. [XT2575-4 bootloader observations](https://github.com/jimmielin/xt2575-mainline-linux/blob/6adf3d6eeb5518c6b7945874a099087ae8807523/docs/booting.md#before-you-start)

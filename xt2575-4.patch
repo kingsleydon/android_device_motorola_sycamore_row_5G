@@ -840,6 +840,17 @@ index 33f40e0..46a84ef 100644
 +        <item>1</item>
 +    </integer-array>
  </resources>
+diff --git a/rro_overlays/SettingsResOverlaySycamore/res/values/config.xml b/rro_overlays/SettingsResOverlaySycamore/res/values/config.xml
+--- a/rro_overlays/SettingsResOverlaySycamore/res/values/config.xml
++++ b/rro_overlays/SettingsResOverlaySycamore/res/values/config.xml
+@@ -6,5 +6,4 @@
+ <resources>
+-    <!-- The ArcSoft face HAL captures from the front camera itself; a preview
+-         would take the camera away from it. -->
+-    <bool name="config_face_enroll_camera_preview">false</bool>
++    <!-- ArcSoft owns the front camera and receives the preview surface. -->
++    <bool name="config_face_enroll_hal_owns_camera">true</bool>
+ </resources>
 diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
 index 7742741..033a6f9 100644
 --- a/sepolicy/vendor/file_contexts
