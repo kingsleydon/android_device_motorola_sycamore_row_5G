@@ -23,6 +23,40 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def privileged_manifest(archive, aapt2, name):
+    path = f'SYSTEM_EXT/priv-app/{name}/{name}.apk'
+    require(path in archive.namelist(), f'Missing privileged {name} package')
+    with TemporaryDirectory() as directory:
+        apk = Path(directory) / Path(path).name
+        apk.write_bytes(archive.read(path))
+        return subprocess.check_output(
+            [aapt2, 'dump', 'xmltree', apk, '--file', 'AndroidManifest.xml'], text=True)
+
+
+def check_privileged_permission(archive, package, permission):
+    xml = f'SYSTEM_EXT/etc/permissions/{package}.xml'
+    require(xml in archive.namelist(), f'Missing {package} permission allowlist')
+    root = ET.fromstring(archive.read(xml))
+    grants = root.findall(f"privapp-permissions[@package='{package}']/permission")
+    require(permission in {item.get('name') for item in grants}, f'{package} lacks {permission}')
+
+
+def check_cellular(archive, aapt2):
+    # Settings queries this provider when resuming the Safety & emergency dashboard.
+    manifest = privileged_manifest(archive, aapt2, 'EmergencyInfo')
+    require(re.search(r'android:authorities(?:\(0x[0-9a-f]+\))?="com\.android\.emergency\.gesture"',
+                      manifest), 'Missing emergency gesture provider')
+    check_privileged_permission(archive, 'com.android.emergency', 'android.permission.WRITE_SECURE_SETTINGS')
+    carrier = privileged_manifest(archive, aapt2, 'CarrierConfig')
+    require('"android.service.carrier.CarrierService"' in carrier,
+            'Missing default carrier configuration service')
+    check_privileged_permission(archive, 'com.android.carrierconfig',
+                                'android.permission.READ_PRIVILEGED_PHONE_STATE')
+    modules = {'SYSTEM/apex/com.android.cellbroadcast.apex',
+               'SYSTEM/apex/com.android.cellbroadcast.capex'}
+    require(len(modules.intersection(archive.namelist())) == 1, 'Expected one CellBroadcast module')
+
+
 def check_defaults(archive, aapt2):
     def dump_resources(path):
         with TemporaryDirectory() as directory:
@@ -383,6 +417,7 @@ if __name__ == '__main__':
             parser.error('Upgrade checks require --upgrade-from, --serial and --avb-key')
     with ZipFile(args.target_files) as archive:
         check_defaults(archive, args.aapt2)
+        check_cellular(archive, args.aapt2)
         check(archive)
         if args.typec_module:
             driver = archive.read('VENDOR_BOOT/RAMDISK/lib/modules/tcpc_wusb3812.ko')

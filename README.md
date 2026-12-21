@@ -50,6 +50,8 @@ The [vendor extraction check](BUILDING.md#re-extracting-vendor-files) read 2,528
 
 Development build 1797809559 passed the package checks, AVB and VINTF. The vendor overlay now enables the Android 17 Settings resource `config_face_enroll_hal_owns_camera` for the ArcSoft HAL. The checker verifies both the target resource and the overlay value. Compared with the previous development package, all 14 image sizes matched and only the Settings overlay changed among APKs. The kernel and all 396 packaged modules matched the checked inputs. On-device resource mapping, enrollment and authentication still need verification with the new vendor image.
 
+Development build 1797817762 inherits the AOSP telephony packages for system, system_ext and product. This restores EmergencyInfo, the default carrier configuration service and the CellBroadcast module. Earlier builds could crash Settings when opening Safety & emergency or omit the wireless emergency alerts entry. The target checker verifies the gesture provider, carrier service, privileged permission grants and CellBroadcast module. The development archive passed the target checks, AVB and VINTF.
+
 ## Known limitations
 
 - **Use slot A only on the reviewed unlocked XT2575-4.** Both bootloaders have a 140 MiB AVB memory pool. Loading boot, vendor_boot and init_boot at partition capacity requires 136 MiB on A and 143 MiB on B. A smaller image leaves the physical capacity unchanged. An independent XT2575-4 port reports a halt on B. The network updater is disabled. Do not activate B or sideload an A/B update on this layout. [XT2575-4 bootloader observations](https://github.com/jimmielin/xt2575-mainline-linux/blob/6adf3d6eeb5518c6b7945874a099087ae8807523/docs/booting.md#before-you-start)

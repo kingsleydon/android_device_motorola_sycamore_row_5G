@@ -310,11 +310,21 @@ index a665945..938e83b 100644
 -    OpenEUICC
 -
  # IMS (VoLTE/VoWiFi): MediaTek ImsService adapted to AOSP telephony
-@@ -326,2 +310,4 @@ $(call inherit-product, vendor/mediatek/ims/ims.mk)
- PRODUCT_PACKAGES += \
-+    Contacts \
-+    QuickSearchBox \
-     Dialer
+@@ -322,8 +306,10 @@
+ $(call inherit-product, vendor/mediatek/ims/ims.mk)
+
+-# Voice calls: LineageOS' tablet telephony config ships Messaging but no dialer
+-# (it is only in the phone config); the 5G model can make calls.
+-PRODUCT_PACKAGES += \
+-    Dialer
++# Use AOSP cellular packages with the existing MediaTek vendor radio stack.
++$(call inherit-product, $(SRC_TARGET_DIR)/product/telephony_system.mk)
++$(call inherit-product, $(SRC_TARGET_DIR)/product/telephony_system_ext.mk)
++$(call inherit-product, $(SRC_TARGET_DIR)/product/telephony_product.mk)
++
++PRODUCT_PACKAGES += QuickSearchBox
+
+ # Tells the modem that mobile data is on; without it the Verizon data policy
 diff --git a/display_settings.xml b/display_settings.xml
 new file mode 100644
 index 0000000..099415b
