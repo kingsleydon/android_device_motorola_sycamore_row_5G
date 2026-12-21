@@ -1,0 +1,14 @@
+--- a/services/core/java/com/android/server/am/ProcessList.java
++++ b/services/core/java/com/android/server/am/ProcessList.java
+@@ -3456,7 +3456,10 @@
+         if (hostingRecord == null || !hostingRecord.usesAppZygote()) {
+             // Allocate an isolated UID from the global range
+             return mGlobalIsolatedUids;
+-        } else if (Flags.useSafesetidUidPolicy2() && UidTransitionPolicy.isEnabled()) {
++        } else if (Flags.useSafesetidUidPolicy2()
++                && UidTransitionPolicy.isEnabled()
++                && getUidTransitionPolicy() != null) {
++            // Match zygote creation and cleanup even if policy initialization failed.
+             return mGlobalAppIsolatedUids;
+         } else {
+             return mAppIsolatedUidRangeAllocator.getOrCreateIsolatedUidRangeLocked(

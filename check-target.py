@@ -332,6 +332,31 @@ def check_provenance(archive):
                     f'Missing or stale AVB fingerprint for {part}')
 
 
+def check_zygote(archive, dexdump):
+    # Other ProcessList methods already called the getter before the fix.
+    marker = '] com.android.server.am.ProcessList.getOrCreateIsolatedUidRangeLocked:('
+    with TemporaryDirectory() as directory:
+        jar = Path(directory) / 'services.jar'
+        jar.write_bytes(archive.read('SYSTEM/framework/services.jar'))
+        dump = Path(directory) / 'services.txt'
+        subprocess.run([dexdump, '-d', '-o', dump, jar], check=True)
+        with dump.open(errors='replace') as lines:
+            for line in lines:
+                if marker in line:
+                    break
+            else:
+                raise ValueError('Missing ProcessList isolated UID allocator')
+            instructions = []
+            for line in lines:
+                if not line.strip() or '] com.android.' in line:
+                    break
+                instructions.append(line)
+    code = ''.join(instructions)
+    require(re.search(r'invoke-virtual.*ProcessList;\.getUidTransitionPolicy:.*?'
+                      r'if-eqz .*?ProcessList;\.mGlobalAppIsolatedUids:', code, re.S),
+            'Missing app zygote UID policy initialization guard')
+
+
 def check(archive):
     check_base(archive)
     check_provenance(archive)
@@ -405,6 +430,7 @@ if __name__ == '__main__':
                         help='Path to the Android resource inspection tool')
     parser.add_argument('--avb-key', type=Path, help='Verify the AVB chain against this trusted PEM key')
     parser.add_argument('--avbtool', default='out/host/linux-x86/bin/avbtool')
+    parser.add_argument('--dexdump', default='prebuilts/sdk/tools/linux/bin/dexdump')
     parser.add_argument('--typec-module', type=Path, help='Compare the packaged USB-C driver with the checked build')
     parser.add_argument('--upgrade-from', type=Path, help='Signed target-files of the running release')
     parser.add_argument('--serial', help='USB serial for a read-only upgrade check')
@@ -416,6 +442,7 @@ if __name__ == '__main__':
         if not (args.upgrade_from and args.serial and args.avb_key):
             parser.error('Upgrade checks require --upgrade-from, --serial and --avb-key')
     with ZipFile(args.target_files) as archive:
+        check_zygote(archive, args.dexdump)
         check_defaults(archive, args.aapt2)
         check_cellular(archive, args.aapt2)
         check(archive)
