@@ -12,4 +12,5 @@ d8 --lib "$sdk" --min-api 31 --output "$work" "$work/local/xt2575/probe/Probe.cl
 aapt2 link -A "$src/samples" -I "$sdk" --manifest "$src/AndroidManifest.xml" -o "$work/probe.apk"
 zip -qj "$work/probe.apk" "$work/classes.dex"
 keytool -genkeypair -alias probe -keyalg RSA -dname CN=Probe -validity 2 -keystore "$work/key" -storepass temporary
-apksigner sign --ks "$work/key" --ks-pass pass:temporary --out "$src/probe.apk" "$work/probe.apk"
+java -jar "$PWD/prebuilts/sdk/tools/linux/lib/apksigner.jar" sign \
+    --ks "$work/key" --ks-pass pass:temporary --out "$src/probe.apk" "$work/probe.apk"
