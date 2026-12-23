@@ -14,6 +14,8 @@ The Lenovo reference tablet shares this codename but uses a different partition 
 
 ## Installation notes
 
+For a compact AI-readable safety and flashing checklist, see [AI-FLASH-REPORT.md](AI-FLASH-REPORT.md).
+
 This source preview covers read-only checks for manual upgrades between signed builds on slot A. Clean installation from stock and recovery after an interrupted write remain untested. Slot A may be the only bootable copy.
 
 1. **Bootloader.** Back up your data before unlocking. The test device used Val Protocol by Maikyxd and Matt Cabrices. [XT2575-4 bootloader unlock guide](https://github.com/Mattcabrices/moto-pad-2026-xt2575-4-unlock)
