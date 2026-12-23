@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# hall_mod emits separate key pulses for cover near and far, not SW_LID.
+key 750 SLEEP
+key 751 WAKEUP

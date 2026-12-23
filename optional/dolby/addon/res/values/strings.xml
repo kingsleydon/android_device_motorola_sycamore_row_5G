@@ -1,0 +1,16 @@
+<resources>
+    <string name="title">Dolby Atmos</string>
+    <string name="mode">Sound profile</string>
+    <string name="equalizer">Music speaker equalizer</string>
+    <string name="speaker_required">Select the built-in speakers and the Music profile.</string>
+    <string name="flat">Flat</string>
+    <string name="gain">%1$d Hz   %2$+.1f dB</string>
+    <string name="unavailable">Audio effect unavailable</string>
+    <string-array name="profiles">
+        <item>Dynamic</item>
+        <item>Movie</item>
+        <item>Music</item>
+        <item>Voice</item>
+        <item>Spatial audio</item>
+    </string-array>
+</resources>

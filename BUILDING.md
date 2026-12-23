@@ -12,6 +12,8 @@ For the USB-C fix, set VENDOR_KERNEL to the absolute path of the [reference kern
 
 ## Sync and build
 
+Preparation includes the charging, stylus and panel controls. For local DAX integration, stage the factory files after preparation and before lunch. [Device controls and audio](optional/README.md)
+
 ~~~bash
 export PAD="$PWD"
 export STOCK=/absolute/path/to/raw-images
@@ -47,12 +49,13 @@ install -m644 "$usb/driver/tcpc_wusb3812.ko" "$ramdisk/tcpc_wusb3812.ko"
 m -j3 otatools-package target-files-package check_target_files_vintf checkvintf
 target="$product/obj/PACKAGING/target_files_intermediates/lineage_sycamore_row_5G-target_files.zip"
 python3 "$PAD/check-target.py" "$target" --typec-module "$usb/driver/tcpc_wusb3812.ko" --avb-key vendor/lineage-priv/keys/avb.pem
+python3 "$PAD/verify-hardware.py" "$target" --aapt2 out/host/linux-x86/bin/aapt2
 out/host/linux-x86/bin/check_target_files_vintf -v -p out/host/linux-x86 "$target"
 ~~~
 
-The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the six projects it modifies.
+The pinned manifest includes the device projects. The smaller xt2575-4.xml is an alternative local manifest for maintainers tracking the moving lineage-24.0 branch. Use one manifest method per checkout. The revision check compares Git HEADs and the preparation script checks for local changes in the seven projects it modifies.
 
-Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,532 vendor files, applies eight patches, selects the stock Wi-Fi configuration for this target and prints the AVB public key fingerprint. Restore the existing key at `vendor/lineage-priv/keys/avb.pem` before preparing a subsequent checkout. Only `--new-development-key` permits creation of a missing key. Compare the fingerprint with your previous record. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Animation timestamps](bootanimation.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch) · [App zygote UID allocation](app-zygote.patch) · [Boot metadata](boot-control.patch) · [UFS boot region](boot-region.patch)
+Preparation runs once. It stages extraction, checks the contents of 401 kernel inputs and 2,507 vendor files, applies fourteen patches, selects the stock Wi-Fi configuration for this target and prints the AVB public key fingerprint. Restore the existing key at `vendor/lineage-priv/keys/avb.pem` before preparing a subsequent checkout. Only `--new-development-key` permits creation of a missing key. Compare the fingerprint with your previous record. For each new release, start at the BUILD_DATETIME export so the build fingerprint and timestamp identify the same revision. Keep both values for retries of that revision. Protect vendor/lineage-priv/keys and keep the extracted files local. [Device patch](xt2575-4.patch) · [Updater patch](offline-updates.patch) · [Animation timestamps](bootanimation.patch) · [Wi-Fi patch](wifi.patch) · [Power patch](power.patch) · [App zygote UID allocation](app-zygote.patch) · [Boot metadata](boot-control.patch) · [UFS boot region](boot-region.patch) · [Hardware controls](controls.patch) · [Vendor handler compatibility](vendor-handler.patch) · [Thermal calibration](display-power.patch) · [Voice DSP](voice.patch) · [Vendor services](services.patch) · [Boot cleanup](cleanup.patch)
 
 The USB-C build compares the imported symbol versions with the stock driver, checks both callbacks and verifies the stripped module against a tested reference after excluding its linker build ID. Each run uses a fresh driver directory so a retry preserves the previous output. The package check compares the checked module byte for byte with the vendor ramdisk entry.
 
@@ -78,7 +81,7 @@ On a device with shell access to su, set serial to the USB serial shown by adb d
 python3 "$PAD/extract-lineage.py" adb-su "$HOME/xt2575-vendor-check" --serial "$serial"
 ~~~
 
-The tool stages the extraction in a temporary tree and publishes the vendor directory after verifying its contents. It checks 2,524 vendor files and four build files byte for byte. Four resource-only APKs receive new signatures during packaging. The comparison checks their manifests and resources and rejects unexpected entries. The target-files and dump paths were tested using build 1797746008. The adb-su capture and Linux extraction stages were tested separately on build 1797793579. Keep the original firmware inputs for the kernel modules, DTB, DTBO and Wi-Fi configuration.
+The tool stages the extraction in a temporary tree and publishes the vendor directory after verifying its contents. It checks 2,499 vendor files and four build files byte for byte. Four resource-only APKs receive new signatures during packaging. The comparison checks their manifests and resources and rejects unexpected entries. The target-files and dump paths were tested using build 1797746008. The adb-su capture and Linux extraction stages were tested separately on build 1797793579. Keep the original firmware inputs for the kernel modules, DTB, DTBO and Wi-Fi configuration.
 
 ## Kernel verification
 

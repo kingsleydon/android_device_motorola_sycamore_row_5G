@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+prebuilt_usr_keylayout {
+    name: "sycamore-hall-keylayout",
+    vendor: true,
+    src: "hall_irq.kl",
+    filename_from_src: true,
+}
+
+cc_defaults {
+    name: "sycamore_control_defaults",
+    vendor: true,
+    relative_install_path: "hw",
+    shared_libs: ["libbase", "libbinder_ndk"],
+    cflags: ["-Wall", "-Werror"],
+}
+
+cc_binary {
+    name: "vendor.lineage.health-service.sycamore",
+    defaults: ["sycamore_control_defaults"],
+    srcs: ["Health.cpp"],
+    shared_libs: ["vendor.lineage.health-V2-ndk"],
+    init_rc: ["health.rc"],
+    vintf_fragments: ["health.xml"],
+}
+
+cc_binary {
+    name: "vendor.lineage.touch-service.sycamore",
+    defaults: ["sycamore_control_defaults"],
+    srcs: ["Touch.cpp"],
+    shared_libs: ["vendor.lineage.touch-V1-ndk"],
+    init_rc: ["touch.rc"],
+    vintf_fragments: ["touch.xml"],
+}
+
+java_library {
+    name: "sycamore-panel",
+    srcs: ["PanelService.java"],
+    libs: ["services.core"],
+    installable: true,
+}

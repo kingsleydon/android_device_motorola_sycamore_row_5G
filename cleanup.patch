@@ -1,0 +1,54 @@
+diff --git a/product.prop b/product.prop
+index a5041a0..f1d5399 100644
+--- a/product.prop
++++ b/product.prop
+@@ -4,3 +4,6 @@
+ # on screenshots on the TB305FU; keep the threaded backend. Product props load
+ # after vendor, overriding any stock value.
+ debug.renderengine.backend=skiaglthreaded
++
++# thermal_core reports modem temperatures at error priority every 40 s.
++log.tag.md_thermal=S
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index a33d58e..b073b73 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -1078,7 +1078,6 @@ vendor/lib64/hw/gatekeeper.beanpod.so
+ vendor/lib64/hw/hwcomposer.mtk_common.so
+ vendor/lib64/hw/libSoftGatekeeper.so
+ vendor/lib64/hw/mtkflp.default.so
+-vendor/lib64/hw/mtkgeofence.default.so
+ vendor/lib64/hw/sensors.mediatek.V2.0.so
+ vendor/lib64/hw/vendor.mediatek.hardware.mms@1.7-impl.so
+ vendor/lib64/hw/vendor.mediatek.hardware.mtkpower@1.2-impl.so
+diff --git a/rootdir/etc/init.mt8755.rc b/rootdir/etc/init.mt8755.rc
+index 3e62466..9a9156e 100644
+--- a/rootdir/etc/init.mt8755.rc
++++ b/rootdir/etc/init.mt8755.rc
+@@ -799,9 +799,6 @@ on early-boot
+ 
+ on boot
+     write /proc/bootprof "INIT:boot"
+-    #Sycamore code for SYCAMORE-1344 by zengzc1 at 20241111 start
+-    write /proc/sys/vm/min_free_kbytes 8192
+-    #Sycamore code for SYCAMORE-1344 by zengzc1 at 20241111 end
+     # sycamore code for SYCAMORE-10284 by zhourh6 at 2025/03/14 start
+     # enable drop caches
+     write /proc/sys/vm/drop_caches 3
+@@ -1192,16 +1189,6 @@ service nvram_country /vendor/bin/nvram_country
+      oneshot
+      disabled
+ 
+-on property:ro.boot.fingerprint=*
+-    setprop ro.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.vendor.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.odm.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.product.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.system.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.system_ext.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.vendor_dlkm.build.fingerprint ${ro.boot.fingerprint}
+-    setprop ro.bootimage.build.fingerprint ${ro.boot.fingerprint}
+-
+ on property:ro.boot.attestation.name=*
+     setprop ro.product.name_for_attestation ${ro.boot.attestation.name}
+     # Sycamore code for SYCAMORE-26224 by hubc1 at 2025/09/01 start

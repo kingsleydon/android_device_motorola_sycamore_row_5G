@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# Rules for stock XT2575-4 vendor behaviour that the MediaTek common policy omits.
+
+# Platform neverallow rules reserve these accesses, as on the stock firmware. Vendor init
+# cannot create directories in /data/vendor_de and e2fsck cannot walk /mnt/vendor.
+dontaudit vendor_init vendor_userdir_file:dir write;
+dontaudit fsck mnt_vendor_file:dir search;
+
+# The fuel gauge NVRAM client and the Bluetooth HAL look up partitions by name.
+allow { fuelgauged_nvram mtk_hal_bluetooth } block_device:dir search;
+
+# The camera HAL may not read the platform ro.config.* properties. The camera HAL and RIL
+# also probe properties without a vendor label.
+dontaudit mtk_hal_camera config_prop:file read;
+dontaudit { mtk_hal_camera rild } default_prop:file read;
+
+# Android 17 writes the SafeSetID UID policy for app zygotes. The 5.15 kernel does not
+# apply genfs labels on securityfs, so the file keeps the filesystem label. DAC limits
+# system_server to uid_allowlist_policy, which init assigns to the system user.
+allow system_server securityfs:file rw_file_perms;
+
+# The Dolby settings app first looks for an AIDL DMS before falling back to HIDL.
+type hal_dms_service, hal_service_type, service_manager_type;
+hal_attribute_service(hal_dms, hal_dms_service)
+
+# Systemless overlays under /data label their files as system_file. The post-update
+# restorecon of /data must leave them unchanged.
+dontaudit init system_file:{ dir file } relabelfrom;

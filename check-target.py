@@ -204,10 +204,14 @@ def check_fastbootd(serial, archive, source):
             require(capacity == source.getinfo(name).file_size, f'Unexpected source size: {part}_a')
             if size != capacity:
                 # fastboot flash resizes logical partitions to the raw image length.
-                reviewed = capacity - size == 4096 or (capacity, size) == (306331648, 306323456)
-                require(part == 'product' and size % 4096 == 0 and reviewed,
+                reviewed = (part, capacity, size) in {
+                    ('product', 306331648, 306323456),
+                    ('vendor', 511266816, 511082496),
+                }
+                product_block = part == 'product' and capacity - size == 4096
+                require(size % 4096 == 0 and (reviewed or product_block),
                         f'Partition resize requires separate review: {part}_a')
-                print(f'fastboot flash will shrink product_a from {capacity} to {size} bytes')
+                print(f'fastboot flash will shrink {part}_a from {capacity} to {size} bytes')
 
 
 def check_upgrade(args, target):

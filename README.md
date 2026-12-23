@@ -14,6 +14,8 @@ The Lenovo reference tablet shares this codename but uses a different partition 
 
 ## Installation notes
 
+The [v0.3.0 pre-release](https://github.com/kingsleydon/android_device_motorola_sycamore_row_5G/releases/tag/v0.3.0) includes a signed package for slot A without Google apps. That exact package was only checked offline.
+
 For a compact AI-readable safety and flashing checklist, see [AI-FLASH-REPORT.md](AI-FLASH-REPORT.md).
 
 This source preview covers read-only checks for manual upgrades between signed builds on slot A. Clean installation from stock and recovery after an interrupted write remain untested. Slot A may be the only bootable copy.
@@ -27,7 +29,7 @@ check=(python3 "$PAD/check-target.py" "$target" --upgrade-from "$previous" --ser
 "${check[@]}"
 ~~~
 
-4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, 64/8/64 MiB for boot_a, init_boot_a and vendor_boot_a, the expected super size and logical partition sizes matching the previous build. The checker accepts a one-block (4096-byte) reduction of logical product_a and the verified change from 306331648 to 306323456 bytes. Android 17 fastboot resizes it during flash. Stop on any unsupported query or other resize.
+4. **Check fastbootd.** After the Android check passes, run `adb -s "$serial" reboot fastboot`. Run the second check below. It requires fastbootd on slot A with no pending snapshots, 64/8/64 MiB for boot_a, init_boot_a and vendor_boot_a, the expected super size and logical partition sizes matching the previous build. The checker accepts a one-block (4096-byte) reduction of logical product_a, the product_a change from 306331648 to 306323456 bytes and the vendor_a change from 511266816 to 511082496 bytes. Android 17 fastboot resizes it during flash. Stop on any unsupported query or other resize.
 
 ~~~bash
 "${check[@]}" --fastbootd
@@ -55,6 +57,18 @@ Development build 1797809559 passed the package checks, AVB and VINTF. The vendo
 Development build 1797817762 inherits the AOSP telephony packages for system, system_ext and product. This restores EmergencyInfo, the default carrier configuration service and the CellBroadcast module. Earlier builds could crash Settings when opening Safety & emergency or omit the wireless emergency alerts entry. The target checker verifies the gesture provider, carrier service, privileged permission grants and CellBroadcast module. The development archive passed the target checks, AVB and VINTF.
 
 Build 1797882016 uses the same UID policy readiness check for isolated UID allocation, app zygote startup and cleanup. Earlier builds could fail to start browser renderers if the kernel exposed the policy file and the framework could not initialize the policy. On one XT2575-4, two JavaScript render checks and two HTTPS pages passed after the update. The development archive passed the target checks, AVB and VINTF.
+
+Build 1798020309 passed the target, signing, recovery and VINTF checks. The vendor extraction check reproduced the updated reference tree from the development archive. A device running the same hardware configuration selected the Hall key layout, reported the VOW feature and started the thermal service with the calibration node correctly labeled. The signed standard package was checked offline.
+
+Build 1798048131 adds the missing labels and access rules for the vendor BIP socket, LED nodes, partition lookups, the Dolby AIDL probe and the SafeSetID policy file. Accesses that the platform policy forbids stay denied without a log entry. It also stops the vendor init script from overriding `ro.boot.fingerprint` and `min_free_kbytes`, and drops the MediaTek geofence HAL. The full variant ran on one XT2575-4. The signed standard package was checked offline.
+
+## Device controls
+
+- **Settings → System → Keyboard → Touchscreen hovering** controls the Himax pen mode. Test pressure, tilt, hover and both buttons with a compatible pen. The magnetic keyboard uses the existing keyboard driver. Its dedicated shortcuts still need testing.
+- **Settings → Battery → Charging control** uses the MM8013 charge limit. The default recharge margin is ten percentage points. An 80% limit requests a restart at 70%. Disable the limit before changing to firmware without this setting.
+- **Settings → Display** includes double tap to wake, Night Light and LiveDisplay. The Hall sensor sends Sleep and Wake Up keys for cover close and open. A physical cover test is pending.
+
+The device declares MediaTek VOW DSP support. Recognition requires a compatible assistant and enrolled model. See [hardware checks](optional/README.md) for verification steps.
 
 ## Known limitations
 

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+type vendor_sysfs_mm8013_limit, sysfs_type, fs_type;
+type vendor_proc_himax_pen, proc_type, fs_type;
+type vendor_proc_himax_direction, proc_type, fs_type;
+type vendor_proc_himax_wake, proc_type, fs_type;
+
+allow hal_lineage_health_default sysfs_batteryinfo:dir search;
+allow hal_lineage_health_default sysfs_batteryinfo:file r_file_perms;
+allow hal_lineage_health_default vendor_sysfs_mm8013_limit:file rw_file_perms;
+allow hal_lineage_touch_default vendor_proc_himax_pen:file rw_file_perms;
+allow system_server { vendor_proc_himax_direction vendor_proc_himax_wake }:file { getattr open read write };
+allow vendor_init { vendor_proc_himax_pen vendor_proc_himax_direction vendor_proc_himax_wake vendor_sysfs_mm8013_limit }:file setattr;

@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 DEVICE = Path('device/lenovo/sycamore_row_5G')
 VENDOR = Path('vendor/lenovo/sycamore_row_5G')
-EXPECTED = '48a718640fdedfd2738e2758269f742e1048af27e83cae9e08d2cac39e8532a6'
+EXPECTED = '99a806bc3dd8dcc8a2d0f1d5a0bf9c7176891ff3a7835e68a1aab85f565d8388'
 
 
 def vendor_paths():

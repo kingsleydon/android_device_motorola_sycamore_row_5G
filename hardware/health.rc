@@ -1,0 +1,9 @@
+on post-fs-data
+    chown system system /sys/class/power_supply/battery/protection_setting
+    chmod 0644 /sys/class/power_supply/battery/protection_setting
+
+service vendor.sycamore_health /vendor/bin/hw/vendor.lineage.health-service.sycamore
+    class hal
+    user system
+    group system
+    interface aidl vendor.lineage.health.IChargingControl/default

@@ -1,0 +1,144 @@
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -34,9 +34,5 @@
+ vendor/bin/hw/tetheroffloadservice
+ vendor/bin/hw/vendor.dolby.media.c2-default-service-dax
+-vendor/bin/hw/vendor.lenovo.hardware.battery-service
+ vendor/bin/hw/vendor.lenovo.hardware.factory-service
+-vendor/bin/hw/vendor.lenovo.hardware.performance-service
+-vendor/bin/hw/vendor.lenovo.hardware.touchscreen-service
+-vendor/bin/hw/vendor.lenovo.hardware.usb-service
+ vendor/bin/hw/vendor.mediatek.hardware.mmlpq@V1-service
+ vendor/bin/hw/vendor.mediatek.hardware.mtkpower_applist-service.mediatek
+@@ -256,9 +252,5 @@
+ vendor/etc/init/networksetting.rc
+ vendor/etc/init/nvram_daemon.rc
+-vendor/etc/init/vendor.lenovo.hardware.battery-service.rc
+ vendor/etc/init/vendor.lenovo.hardware.factory-service.rc
+-vendor/etc/init/vendor.lenovo.hardware.performance-service.rc
+-vendor/etc/init/vendor.lenovo.hardware.touchscreen-service.rc
+-vendor/etc/init/vendor.lenovo.hardware.usb.rc
+ vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-init.rc
+ vendor/etc/init/vendor.mediatek.hardware.mtkpower@1.0-service.rc
+@@ -411,9 +403,5 @@
+ vendor/etc/vintf/manifest/mtkpower_applist-mtk-default.xml
+ vendor/etc/vintf/manifest/power-mediatek.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.battery-service.xml
+ vendor/etc/vintf/manifest/vendor.lenovo.hardware.factory-service.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.performance-service.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.touchscreen-service.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.usb.xml
+ vendor/etc/virtual-spn-conf-by-efgid1.xml
+ vendor/etc/virtual-spn-conf-by-efpnn.xml
+@@ -983,8 +971,4 @@
+ vendor/lib64/soundfx/libaudiopreprocessing_mtk.so
+ vendor/lib64/vendor.dolby.hardware.dms@2.0.so
+-vendor/lib64/vendor.lenovo.hardware.battery-V4-ndk.so
+-vendor/lib64/vendor.lenovo.hardware.performance-V1-ndk.so
+-vendor/lib64/vendor.lenovo.hardware.touchscreen-V2-ndk.so
+-vendor/lib64/vendor.lenovo.hardware.usb-V1-ndk.so
+ vendor/lib64/vendor.mediatek.hardware.apmonitor@2.0.so
+ vendor/lib64/vendor.mediatek.hardware.audio@6.1.so
+@@ -1052,9 +1036,7 @@
+ vendor/bin/hw/android.hardware.wifi@1.0-service-lazy
+ vendor/bin/hw/vendor.dolby.hardware.dms@2.0-service
+-vendor/bin/hw/vendor.lenovo.hardware.display-service
+ vendor/bin/hw/vendor.lenovo.hardware.faceimport-service
+ vendor/bin/hw/vendor.lenovo.hardware.frp-service
+ vendor/bin/hw/vendor.lenovo.hardware.keyboard-service
+-vendor/bin/hw/vendor.lenovo.hardware.misc-service
+ vendor/bin/hw/vendor.mediatek.hardware.gnss.batching-service
+ vendor/bin/hw/vendor.mediatek.hardware.mmagent@1.1-service
+@@ -1382,10 +1364,8 @@
+ vendor/lib64/libvpu.so
+ vendor/lib64/libwvaidl.so
+-vendor/lib64/vendor.lenovo.hardware.display-V1-ndk.so
+ vendor/lib64/vendor.lenovo.hardware.faceimport-V1-ndk.so
+ vendor/lib64/vendor.lenovo.hardware.factory-V2-ndk.so
+ vendor/lib64/vendor.lenovo.hardware.frp-V1-ndk.so
+ vendor/lib64/vendor.lenovo.hardware.keyboard-V2-ndk.so
+-vendor/lib64/vendor.lenovo.hardware.misc-V1-ndk.so
+ vendor/lib64/vendor.mediatek.hardware.apuware.apusys-V1-ndk.so
+ vendor/lib64/vendor.mediatek.hardware.apuware.utils@2.0.so
+@@ -1475,9 +1455,7 @@
+ vendor/etc/init/vendor.dolby.hardware.dms@2.0-service.rc
+ vendor/etc/init/vendor.dolby.media.c2@1.0-service.rc
+-vendor/etc/init/vendor.lenovo.hardware.display-service.rc
+ vendor/etc/init/vendor.lenovo.hardware.faceimport-service.rc
+ vendor/etc/init/vendor.lenovo.hardware.frp-service.rc
+ vendor/etc/init/vendor.lenovo.hardware.keyboard.rc
+-vendor/etc/init/vendor.lenovo.hardware.misc-service.rc
+ vendor/etc/init/vendor.mediatek.hardware.mmagent@1.1-service.rc
+ vendor/etc/init/vendor.mediatek.hardware.mms@1.7-service.rc
+@@ -1499,9 +1477,7 @@
+ vendor/etc/vintf/manifest/vendor.dolby.hardware.dms.xml
+ vendor/etc/vintf/manifest/vendor.dolby.media.c2@1.0-service.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.display-service.xml
+ vendor/etc/vintf/manifest/vendor.lenovo.hardware.faceimport-service.xml
+ vendor/etc/vintf/manifest/vendor.lenovo.hardware.frp-service.xml
+ vendor/etc/vintf/manifest/vendor.lenovo.hardware.keyboard.xml
+-vendor/etc/vintf/manifest/vendor.lenovo.hardware.misc-service.xml
+
+ # --- Dependencies of the blobs above (transitive closure from the stock dump) ---
+diff --git a/configs/vintf/framework_compatibility_matrix.xml b/configs/vintf/framework_compatibility_matrix.xml
+--- a/configs/vintf/framework_compatibility_matrix.xml
++++ b/configs/vintf/framework_compatibility_matrix.xml
+@@ -1264,20 +1264,4 @@
+     </hal>
+     <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.battery</name>
+-        <version>4</version>
+-        <interface>
+-            <name>IBattery</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.display</name>
+-        <version>1</version>
+-        <interface>
+-            <name>IDisplay</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="aidl" optional="true">
+         <name>vendor.lenovo.hardware.faceimport</name>
+         <version>1</version>
+@@ -1303,36 +1287,4 @@
+         </interface>
+     </hal>
+-    <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.misc</name>
+-        <version>1</version>
+-        <interface>
+-            <name>IMisc</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.performance</name>
+-        <version>1</version>
+-        <interface>
+-            <name>IPerformance</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.touchscreen</name>
+-        <version>2</version>
+-        <interface>
+-            <name>ITouchscreen</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="aidl" optional="true">
+-        <name>vendor.lenovo.hardware.usb</name>
+-        <version>1</version>
+-        <interface>
+-            <name>IUsb</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl" optional="true">
+         <name>vendor.microtrust.hardware.thh</name>

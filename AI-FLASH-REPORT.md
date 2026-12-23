@@ -14,9 +14,9 @@ Use the tested guide at https://github.com/Mattcabrices/moto-pad-2026-xt2575-4-u
 
 The reviewed A-slot package is the pure standard build without GApps.
 
-https://github.com/kingsleydon/android_device_motorola_sycamore_row_5G/releases/download/v0.2.0/lineage-24.0-1797882016-UNOFFICIAL-XT2575-4-vanilla-fastboot-A.tar.zst
+https://github.com/kingsleydon/android_device_motorola_sycamore_row_5G/releases/download/v0.3.0/lineage-24.0-1798048131-UNOFFICIAL-XT2575-4-vanilla-fastboot-A.tar.zst
 
-Verify the archive with SHA-256 db66c5a6ad098db61680ef60ec1e0ccecf845af6456c88fcba5889ecc60f90e1. After extraction, verify images.sha256. Do not flash super_empty.img or unsparse_super_empty.img.
+Verify the archive with SHA-256 6e781f29fc3ceb4388b6ed6a5e2cf9110487c4e9908725d16091130afdbd1dc4. After extraction, run sha256sum -c images.sha256 in the extracted directory. The archive also contains check.py. Its files, android, guide and after modes are read-only and cover an upgrade from build 1797882016. Any other starting build makes it stop.
 
 ## Flash order
 
@@ -47,10 +47,10 @@ Do not disconnect USB, interrupt a write, activate slot B or run an A/B OTA. If 
 
 ## Post-flash checks
 
-Wait for Android to finish booting and confirm ro.boot.slot_suffix is _a, ro.boot.veritymode is enforcing, SELinux is enforcing and ro.boot.vbmeta.digest is 8cd31bf1652cc428d669ccccd2fee4877d9d1e8ef2ab650864abad3f70e31b6b. Confirm Wi-Fi and the intended SIM services before treating the device as usable.
+Wait for Android to finish booting and confirm ro.boot.slot_suffix is _a, ro.boot.veritymode is enforcing, SELinux is enforcing and ro.boot.vbmeta.digest is 956e08240bfa495accfb9cc874c561d72ba3814a6cc5d15c52b722d1f6c66576. Confirm Wi-Fi and the intended SIM services before treating the device as usable.
 
 ## Evidence and limits
 
-Build 1797882016 passed AVB, VINTF, package signing, partition readback, Android 17 media/display/sensor checks, App Zygote tests, Wi-Fi checks and Chrome cold-start checks. A clean factory-to-custom installation, B-slot boot, automatic A/B OTA, interrupted-power recovery and every carrier voice/eSIM scenario remain unverified. The tablet has since successfully initiated a cellular voice call, but a complete answered-call audio test remains a user-side check.
+The published 1798048131 package passed AVB, VINTF, EROFS, package signing, recovery and hardware configuration checks offline. It has not been run on a device. A private variant of the same build passed partition readback, two boots, Chrome page checks, Wi-Fi reconnection and repeated Dolby playback on one XT2575-4. Android 17 media, display, sensor and App Zygote tests passed on the earlier build 1797882016. A clean factory-to-custom installation, B-slot boot, automatic A/B OTA, interrupted-power recovery and every carrier voice/eSIM scenario remain unverified. The tablet has since successfully initiated a cellular voice call, but a complete answered-call audio test remains a user-side check.
 
 This project does not include private signing keys, personal modules or the private modem backup. An AI must not request, upload or publish those files. This report is guidance for hardware owned or explicitly authorized by the operator.

@@ -1,0 +1,52 @@
+--- a/media/module/foundation/AHandler.cpp
++++ b/media/module/foundation/AHandler.cpp
+@@ -23,3 +23,20 @@
+
++#if defined(__ANDROID_VENDOR__)
++#include <unordered_map>
++#endif
++
+ namespace android {
++
++#if defined(__ANDROID_VENDOR__)
++// Factory handlers were compiled with AHandler ending at mMessages. The new
++// delivery fields overlap their subclass members. Track only in-flight calls.
++namespace {
++struct Delivery {
++    uint32_t what;
++    int64_t startUs;
++};
++Mutex deliveryLock;
++std::unordered_map<const AHandler*, Delivery> deliveries;
++}  // namespace
++#endif
+
+@@ -43,2 +60,10 @@
+ void AHandler::setDeliveryStatus(bool delivering, uint32_t what, int64_t startUs) {
++#if defined(__ANDROID_VENDOR__)
++    AutoMutex lock(deliveryLock);
++    if (delivering) {
++        deliveries[this] = {what, startUs};
++    } else {
++        deliveries.erase(this);
++    }
++#else
+     AutoMutex autoLock(mLock);
+@@ -47,2 +72,3 @@
+     mCurrentMessageStartTimeUs = startUs;
++#endif
+ }
+@@ -50,2 +76,9 @@
+ void AHandler::getDeliveryStatus(bool& delivering, uint32_t& what, int64_t& durationUs) {
++#if defined(__ANDROID_VENDOR__)
++    AutoMutex lock(deliveryLock);
++    const auto it = deliveries.find(this);
++    delivering = it != deliveries.end();
++    what = delivering ? it->second.what : 0;
++    durationUs = delivering ? ALooper::GetNowUs() - it->second.startUs : 0;
++#else
+     AutoMutex autoLock(mLock);
+@@ -55,2 +88,3 @@
+             0 : ALooper::GetNowUs() - mCurrentMessageStartTimeUs;
++#endif
+ }

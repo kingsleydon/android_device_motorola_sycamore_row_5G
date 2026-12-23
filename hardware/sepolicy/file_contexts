@@ -1,0 +1,3 @@
+/vendor/bin/hw/vendor\.lineage\.health-service\.sycamore u:object_r:hal_lineage_health_default_exec:s0
+/vendor/bin/hw/vendor\.lineage\.touch-service\.sycamore u:object_r:hal_lineage_touch_default_exec:s0
+/dev/socket/vendor\.bip_ap u:object_r:vendor_bip_socket:s0

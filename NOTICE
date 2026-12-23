@@ -11,6 +11,8 @@ Changes include Motorola hardware identification, Android 17 integration,
 partition and AVB settings, vendor extraction, Wi-Fi, power and tablet resources.
 
 LineageOS Project and Android Open Source Project contributors
+https://github.com/LineageOS/android_frameworks_av/tree/a4cbc7eac824fcf845a8115d23b76807e94fa8d3
+The vendor variant tracks in-flight messages outside legacy AHandler objects.
 https://github.com/LineageOS/android_vendor_lineage/tree/be774b63454706df377dffaeaa2f55a06a4ecb72
 https://github.com/LineageOS/android/tree/8f999e214b9134cad51f34ff78ac62cb9c1db8a1
 https://github.com/LineageOS/android_hardware_mediatek/tree/0a6191dc16cb1c7238de0c004c85fae339e2ad8f
@@ -44,6 +46,12 @@ builder provides Motorola firmware, DTB, DTBO and vendor modules from a
 local stock backup. Upstream repositories and extracted files remain
 subject to their own terms. The kit grants no additional rights to
 redistribute third-party binaries. No firmware binaries are included.
+
+Device services implement the LineageOS health and touch AIDL interfaces
+and the Motorola tablet's device controls. The optional audio integration
+requires locally extracted factory files. The Apache license covers the
+original integration code only. Dolby and Dolby Atmos are trademarks of
+Dolby Laboratories.
 
 This is an independent community project. Product names identify the
 target hardware and upstream software.
